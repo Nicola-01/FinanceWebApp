@@ -30,7 +30,6 @@ Before writing markup, check whether a primitive already exists. Currently:
 | `TagBadge` | `TagBadge.tsx` | Tag badges. |
 | `FloatingActionButton` | `FloatingActionButton.tsx` | FAB. |
 | `ToastHost` / `ToastNotification` | — | Toasts (`triggerToast(msg, ok)`). |
-| `PWAPrompt` | `PWAPrompt.tsx` | PWA install prompt. |
 
 Do **NOT** hand-write `<button className="...">` or `<input className="...">` in features.
 Use `Button` / `Input`. If you need a new variant, **extend the primitive**.
