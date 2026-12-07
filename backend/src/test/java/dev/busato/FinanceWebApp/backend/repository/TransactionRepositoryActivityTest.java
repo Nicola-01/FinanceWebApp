@@ -8,6 +8,7 @@ import dev.busato.FinanceWebApp.backend.model.Wallet;
 import dev.busato.FinanceWebApp.backend.model.WalletAccess;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
@@ -22,7 +23,7 @@ class TransactionRepositoryActivityTest {
   @Autowired private TransactionRepository transactionRepository;
 
   @Test
-  void findActivityRowsInWalletsOwnedBy_ShouldExcludeDemoWallets() {
+  void findActivityRowsInAcceptedWallets_ShouldCountAcceptedAnyRoleAndExcludeDemoAndPending() {
     User user = new User();
     user.setUsername("activity@example.com");
     user.setEmail("activity@example.com");
@@ -31,20 +32,45 @@ class TransactionRepositoryActivityTest {
     user.setTokenVersion(1);
     user = entityManager.persistAndFlush(user);
 
-    Wallet normal = ownedWallet(user, "Real Wallet");
-    Wallet demo = ownedWallet(user, "Demo Wallet");
-    addTransaction(normal);
-    addTransaction(demo);
+    Wallet owned =
+        access(
+            user,
+            "Real Wallet",
+            WalletAccess.WalletRole.OWNER,
+            WalletAccess.InvitationStatus.ACCEPTED);
+    Wallet shared =
+        access(
+            user,
+            "Shared Wallet",
+            WalletAccess.WalletRole.EDITOR,
+            WalletAccess.InvitationStatus.ACCEPTED);
+    Wallet demo =
+        access(
+            user,
+            "Demo Wallet",
+            WalletAccess.WalletRole.OWNER,
+            WalletAccess.InvitationStatus.ACCEPTED);
+    Wallet pending =
+        access(
+            user,
+            "Pending Wallet",
+            WalletAccess.WalletRole.VIEWER,
+            WalletAccess.InvitationStatus.PENDING);
+    for (Wallet w : List.of(owned, shared, demo, pending)) {
+      addTransaction(w);
+    }
     entityManager.clear();
 
     var rows =
-        transactionRepository.findActivityRowsInWalletsOwnedBy(
-            user.getId(), WalletAccess.WalletRole.OWNER, WalletAccess.InvitationStatus.ACCEPTED);
+        transactionRepository.findActivityRowsInAcceptedWallets(
+            user.getId(), WalletAccess.InvitationStatus.ACCEPTED);
 
-    assertEquals(1, rows.size());
+    // owned + shared counted; demo excluded by name, pending excluded by status
+    assertEquals(2, rows.size());
   }
 
-  private Wallet ownedWallet(User user, String name) {
+  private Wallet access(
+      User user, String name, WalletAccess.WalletRole role, WalletAccess.InvitationStatus status) {
     Wallet wallet = new Wallet();
     wallet.setName(name);
     wallet.setCurrency("EUR");
@@ -54,8 +80,8 @@ class TransactionRepositoryActivityTest {
     access.setId(new WalletAccess.WalletAccessId(user.getId(), wallet.getId()));
     access.setUser(user);
     access.setWallet(wallet);
-    access.setRole(WalletAccess.WalletRole.OWNER);
-    access.setStatus(WalletAccess.InvitationStatus.ACCEPTED);
+    access.setRole(role);
+    access.setStatus(status);
     entityManager.persistAndFlush(access);
     return wallet;
   }

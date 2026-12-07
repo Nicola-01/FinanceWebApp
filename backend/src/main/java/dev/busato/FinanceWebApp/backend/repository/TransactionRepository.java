@@ -49,7 +49,9 @@ public interface TransactionRepository extends JpaRepository<Transaction, UUID> 
     UUID getSubscriptionId();
   }
 
-  /** Activity rows of every transaction in the wallets where the user holds the given access. */
+  /**
+   * Activity rows of every transaction in the wallets the user has accepted access to (any role).
+   */
   @Query(
       """
       SELECT t.id AS id, t.transactionDate AS transactionDate, t.imported AS imported,
@@ -57,13 +59,11 @@ public interface TransactionRepository extends JpaRepository<Transaction, UUID> 
       FROM Transaction t
       WHERE t.wallet.id IN (
         SELECT wa.wallet.id FROM WalletAccess wa
-        WHERE wa.user.id = :userId AND wa.role = :role AND wa.status = :status
+        WHERE wa.user.id = :userId AND wa.status = :status
           AND wa.wallet.name NOT IN ('Demo Wallet', 'Portafoglio Demo'))
       """)
-  List<ActivityRow> findActivityRowsInWalletsOwnedBy(
-      @Param("userId") UUID userId,
-      @Param("role") WalletAccess.WalletRole role,
-      @Param("status") WalletAccess.InvitationStatus status);
+  List<ActivityRow> findActivityRowsInAcceptedWallets(
+      @Param("userId") UUID userId, @Param("status") WalletAccess.InvitationStatus status);
 
   boolean existsByIdAndWalletId(UUID id, UUID walletId);
 

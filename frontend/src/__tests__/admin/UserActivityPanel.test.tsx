@@ -76,7 +76,7 @@ describe("UserActivityPanel", () => {
     expect(screen.getByText("9")).toBeInTheDocument();
     expect(screen.getByText("12")).toBeInTheDocument();
     const walletsCount = screen.getByText("2", { selector: "strong" });
-    expect(walletsCount.parentElement?.textContent).toBe("in 2 wallets owned");
+    expect(walletsCount.parentElement?.textContent).toBe("in 2 wallets");
     expect(screen.getByText("Joined 25 Oct 2023")).toBeInTheDocument();
     expect(api.get).toHaveBeenCalledWith("/admin/management/users/u1/activity");
   });

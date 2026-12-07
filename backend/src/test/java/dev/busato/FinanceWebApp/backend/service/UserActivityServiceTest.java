@@ -60,8 +60,8 @@ class UserActivityServiceTest {
 
   @Test
   void emptyUser_ReturnsZeros_NullDates_AndTwelveZeroWeeks() {
-    when(transactionRepository.findActivityRowsInWalletsOwnedBy(
-            userId, WalletAccess.WalletRole.OWNER, WalletAccess.InvitationStatus.ACCEPTED))
+    when(transactionRepository.findActivityRowsInAcceptedWallets(
+            userId, WalletAccess.InvitationStatus.ACCEPTED))
         .thenReturn(List.of());
 
     UserActivityResponse r = service.getActivity(userId);
@@ -82,8 +82,7 @@ class UserActivityServiceTest {
 
   @Test
   void countsSplitByKind_AndFirstLastCreation() {
-    when(walletAccessRepository.countByUserIdAndRoleAndStatus(
-            userId, WalletAccess.WalletRole.OWNER, WalletAccess.InvitationStatus.ACCEPTED))
+    when(walletAccessRepository.countActiveWallets(userId, WalletAccess.InvitationStatus.ACCEPTED))
         .thenReturn(2L);
     Instant oldest = Instant.parse("2026-10-15T08:00:00Z"); // recurring, so not in timing
     List<ActivityRow> rows =
@@ -92,7 +91,7 @@ class UserActivityServiceTest {
             row(UUID.randomUUID(), false, null, LocalDate.of(2026, 12, 1)), // legacy manual
             row(v7At(Instant.parse("2026-11-20T10:00:00Z")), true, null), // imported
             row(v7At(oldest), false, UUID.randomUUID())); // recurring
-    when(transactionRepository.findActivityRowsInWalletsOwnedBy(eq(userId), any(), any()))
+    when(transactionRepository.findActivityRowsInAcceptedWallets(eq(userId), any()))
         .thenReturn(rows);
 
     UserActivityResponse r = service.getActivity(userId);
@@ -116,7 +115,7 @@ class UserActivityServiceTest {
             row(v7At(Instant.parse("2026-12-03T09:00:00Z")), false, null), // same day
             row(v7At(Instant.parse("2026-09-21T10:00:00Z")), false, null), // first window week
             row(v7At(Instant.parse("2026-09-20T10:00:00Z")), false, null)); // outside window
-    when(transactionRepository.findActivityRowsInWalletsOwnedBy(eq(userId), any(), any()))
+    when(transactionRepository.findActivityRowsInAcceptedWallets(eq(userId), any()))
         .thenReturn(rows);
 
     UserActivityResponse r = service.getActivity(userId);
@@ -143,7 +142,7 @@ class UserActivityServiceTest {
             row(v7At(manualAt), false, null), // manual, the only timing source
             row(v7At(NOW), true, null), // imported today, must be ignored for timing
             row(v7At(NOW), false, UUID.randomUUID())); // recurring today, must be ignored
-    when(transactionRepository.findActivityRowsInWalletsOwnedBy(eq(userId), any(), any()))
+    when(transactionRepository.findActivityRowsInAcceptedWallets(eq(userId), any()))
         .thenReturn(rows);
 
     UserActivityResponse r = service.getActivity(userId);
@@ -172,7 +171,7 @@ class UserActivityServiceTest {
     rows.add(row(v7At(oct), false, null));
     rows.add(row(v7At(nov), false, null));
     rows.add(row(v7At(NOW), false, null));
-    when(transactionRepository.findActivityRowsInWalletsOwnedBy(eq(userId), any(), any()))
+    when(transactionRepository.findActivityRowsInAcceptedWallets(eq(userId), any()))
         .thenReturn(rows);
 
     UserActivityResponse r = service.getActivity(userId);
@@ -197,7 +196,7 @@ class UserActivityServiceTest {
     for (int i = 0; i < 9; i++) {
       rows.add(row(v7At(start.plusSeconds(i)), false, null));
     }
-    when(transactionRepository.findActivityRowsInWalletsOwnedBy(eq(userId), any(), any()))
+    when(transactionRepository.findActivityRowsInAcceptedWallets(eq(userId), any()))
         .thenReturn(rows);
 
     UserActivityResponse r = service.getActivity(userId);
@@ -213,7 +212,7 @@ class UserActivityServiceTest {
     for (int i = 0; i < 10; i++) {
       rows.add(row(v7At(start.plusSeconds(6L * i)), false, null));
     }
-    when(transactionRepository.findActivityRowsInWalletsOwnedBy(eq(userId), any(), any()))
+    when(transactionRepository.findActivityRowsInAcceptedWallets(eq(userId), any()))
         .thenReturn(rows);
 
     UserActivityResponse r = service.getActivity(userId);
@@ -228,7 +227,7 @@ class UserActivityServiceTest {
     for (int i = 0; i < 12; i++) {
       rows.add(row(UUID.randomUUID(), false, null, LocalDate.of(2026, 12, 2)));
     }
-    when(transactionRepository.findActivityRowsInWalletsOwnedBy(eq(userId), any(), any()))
+    when(transactionRepository.findActivityRowsInAcceptedWallets(eq(userId), any()))
         .thenReturn(rows);
 
     UserActivityResponse r = service.getActivity(userId);

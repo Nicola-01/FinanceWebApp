@@ -156,7 +156,7 @@ const ActivityContent: React.FC<{ userId: string }> = ({ userId }) => {
               sub={
                 <>
                   in <strong>{data.walletsOwned}</strong>{" "}
-                  {data.walletsOwned === 1 ? "wallet" : "wallets"} owned
+                  {data.walletsOwned === 1 ? "wallet" : "wallets"}
                 </>
               }
             />

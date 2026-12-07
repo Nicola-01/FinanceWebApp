@@ -106,7 +106,8 @@ public class WalletAccessRepositoryTest {
   }
 
   @Test
-  void countByUserIdAndRoleAndStatus_ShouldExcludeDemoWallets() {
+  void countActiveWallets_ShouldCountAnyRoleAndExcludeDemoAndPendingWallets() {
+    // setUp already gives testUser an accepted EDITOR access on testWallet
     Wallet normal = new Wallet();
     normal.setName("Real Wallet");
     normal.setCurrency("EUR");
@@ -115,21 +116,27 @@ public class WalletAccessRepositoryTest {
     demo.setName("Demo Wallet");
     demo.setCurrency("EUR");
     demo = entityManager.persistAndFlush(demo);
-    for (Wallet w : List.of(normal, demo)) {
-      WalletAccess owner = new WalletAccess();
-      owner.setId(new WalletAccess.WalletAccessId(testUser.getId(), w.getId()));
-      owner.setUser(testUser);
-      owner.setWallet(w);
-      owner.setRole(WalletAccess.WalletRole.OWNER);
-      owner.setStatus(WalletAccess.InvitationStatus.ACCEPTED);
-      entityManager.persistAndFlush(owner);
+    Wallet pending = new Wallet();
+    pending.setName("Pending Wallet");
+    pending.setCurrency("EUR");
+    pending = entityManager.persistAndFlush(pending);
+    for (Wallet w : List.of(normal, demo, pending)) {
+      WalletAccess access = new WalletAccess();
+      access.setId(new WalletAccess.WalletAccessId(testUser.getId(), w.getId()));
+      access.setUser(testUser);
+      access.setWallet(w);
+      access.setRole(WalletAccess.WalletRole.OWNER);
+      access.setStatus(
+          w == pending
+              ? WalletAccess.InvitationStatus.PENDING
+              : WalletAccess.InvitationStatus.ACCEPTED);
+      entityManager.persistAndFlush(access);
     }
 
+    // testWallet (EDITOR) + normal (OWNER); demo excluded by name, pending by status
     assertEquals(
-        1,
-        walletAccessRepository.countByUserIdAndRoleAndStatus(
-            testUser.getId(),
-            WalletAccess.WalletRole.OWNER,
-            WalletAccess.InvitationStatus.ACCEPTED));
+        2,
+        walletAccessRepository.countActiveWallets(
+            testUser.getId(), WalletAccess.InvitationStatus.ACCEPTED));
   }
 }

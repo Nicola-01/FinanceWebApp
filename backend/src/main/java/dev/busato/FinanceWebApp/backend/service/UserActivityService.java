@@ -1,7 +1,6 @@
 package dev.busato.FinanceWebApp.backend.service;
 
 import static dev.busato.FinanceWebApp.backend.model.WalletAccess.InvitationStatus.ACCEPTED;
-import static dev.busato.FinanceWebApp.backend.model.WalletAccess.WalletRole.OWNER;
 
 import dev.busato.FinanceWebApp.backend.dto.UserActivityResponse;
 import dev.busato.FinanceWebApp.backend.dto.UserActivityResponse.WeekCount;
@@ -48,11 +47,11 @@ public class UserActivityService {
     if (!userRepository.existsById(userId)) {
       throw new UserNotFoundException(userId);
     }
-    // Transaction has no createdBy, so a user's activity is the transactions in wallets they OWN.
-    int walletsOwned =
-        (int) walletAccessRepository.countByUserIdAndRoleAndStatus(userId, OWNER, ACCEPTED);
+    // Transaction has no createdBy, so a user's activity is the transactions in all wallets they
+    // have accepted access to (any role).
+    int walletsOwned = (int) walletAccessRepository.countActiveWallets(userId, ACCEPTED);
     List<ActivityRow> rows =
-        transactionRepository.findActivityRowsInWalletsOwnedBy(userId, OWNER, ACCEPTED);
+        transactionRepository.findActivityRowsInAcceptedWallets(userId, ACCEPTED);
 
     LocalDate today = LocalDate.now(clock.withZone(ROME));
     LocalDate currentWeek = monday(today);
