@@ -52,6 +52,13 @@ public class BankRule {
 
   private String renameTo;
 
+  /** Which movements the rule applies to; null (legacy rows) behaves as BOTH. */
+  @Enumerated(EnumType.STRING)
+  @Column(nullable = false)
+  @ColumnDefault("'BOTH'")
+  @Builder.Default
+  private BankRuleDirection direction = BankRuleDirection.BOTH;
+
   /** Apply tag/name but keep the import in "To categorise" for the user to confirm. */
   @Column(nullable = false)
   @ColumnDefault("false")

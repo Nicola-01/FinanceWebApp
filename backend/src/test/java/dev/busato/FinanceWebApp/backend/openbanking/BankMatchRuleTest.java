@@ -8,6 +8,8 @@ import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.busato.FinanceWebApp.backend.model.BankRule;
+import dev.busato.FinanceWebApp.backend.model.BankRuleDirection;
+import dev.busato.FinanceWebApp.backend.model.Transaction;
 import java.time.Duration;
 import org.junit.jupiter.api.Test;
 
@@ -19,45 +21,57 @@ class BankMatchRuleTest {
 
   @Test
   void matches_plainContains_ignoreCase() {
-    assertTrue(BankMatchRule.matches(rule("netflix", false, true), "NETFLIX.COM 123"));
+    assertTrue(
+        BankMatchRule.matches(
+            rule("netflix", false, true), "NETFLIX.COM 123", Transaction.Type.EXPENSE));
   }
 
   @Test
   void matches_plain_caseSensitive() {
-    assertFalse(BankMatchRule.matches(rule("netflix", false, false), "NETFLIX.COM 123"));
-    assertTrue(BankMatchRule.matches(rule("NETFLIX", false, false), "NETFLIX.COM 123"));
+    assertFalse(
+        BankMatchRule.matches(
+            rule("netflix", false, false), "NETFLIX.COM 123", Transaction.Type.EXPENSE));
+    assertTrue(
+        BankMatchRule.matches(
+            rule("NETFLIX", false, false), "NETFLIX.COM 123", Transaction.Type.EXPENSE));
   }
 
   @Test
   void matches_regex_find() {
-    assertTrue(BankMatchRule.matches(rule("^SPOTIFY\\s+P\\d+", true, true), "SPOTIFY P3A9"));
+    assertTrue(
+        BankMatchRule.matches(
+            rule("^SPOTIFY\\s+P\\d+", true, true), "SPOTIFY P3A9", Transaction.Type.EXPENSE));
   }
 
   @Test
   void matches_regex_caseSensitive_false() {
-    assertFalse(BankMatchRule.matches(rule("^spotify", true, false), "SPOTIFY P3A9"));
+    assertFalse(
+        BankMatchRule.matches(
+            rule("^spotify", true, false), "SPOTIFY P3A9", Transaction.Type.EXPENSE));
   }
 
   @Test
   void matches_dotStar_matchesAnyName() {
-    assertTrue(BankMatchRule.matches(rule(".*", true, true), "anything"));
+    assertTrue(BankMatchRule.matches(rule(".*", true, true), "anything", Transaction.Type.EXPENSE));
   }
 
   @Test
   void matches_nullName_false() {
-    assertFalse(BankMatchRule.matches(rule("x", false, true), null));
-    assertFalse(BankMatchRule.matches(rule(".*", true, true), null));
+    assertFalse(BankMatchRule.matches(rule("x", false, true), null, Transaction.Type.EXPENSE));
+    assertFalse(BankMatchRule.matches(rule(".*", true, true), null, Transaction.Type.EXPENSE));
   }
 
   @Test
   void matches_blankText_false() {
-    assertFalse(BankMatchRule.matches(rule("  ", false, true), "NETFLIX"));
-    assertFalse(BankMatchRule.matches(rule(null, false, true), "NETFLIX"));
+    assertFalse(
+        BankMatchRule.matches(rule("  ", false, true), "NETFLIX", Transaction.Type.EXPENSE));
+    assertFalse(
+        BankMatchRule.matches(rule(null, false, true), "NETFLIX", Transaction.Type.EXPENSE));
   }
 
   @Test
   void matches_invalidRegex_false() {
-    assertFalse(BankMatchRule.matches(rule("([", true, true), "NETFLIX"));
+    assertFalse(BankMatchRule.matches(rule("([", true, true), "NETFLIX", Transaction.Type.EXPENSE));
   }
 
   @Test
@@ -128,7 +142,10 @@ class BankMatchRuleTest {
     String name = "a".repeat(40) + "!";
     assertTimeoutPreemptively(
         Duration.ofSeconds(2),
-        () -> assertFalse(BankMatchRule.matches(rule("(.*a){12}$", true, true), name)));
+        () ->
+            assertFalse(
+                BankMatchRule.matches(
+                    rule("(.*a){12}$", true, true), name, Transaction.Type.EXPENSE)));
   }
 
   @Test
@@ -138,5 +155,42 @@ class BankMatchRuleTest {
             IllegalArgumentException.class,
             () -> BankMatchRule.validate(rule("x".repeat(201), false, true)));
     assertEquals("Bank match text must be at most 200 characters", e.getMessage());
+  }
+
+  @Test
+  void matches_incomeRule_skipsExpenseRow() {
+    BankRule r = rule("Ricarica", false, true);
+    r.setDirection(BankRuleDirection.INCOME);
+    assertFalse(BankMatchRule.matches(r, "Ricarica Revolut", Transaction.Type.EXPENSE));
+    assertTrue(BankMatchRule.matches(r, "Ricarica Revolut", Transaction.Type.INCOME));
+  }
+
+  @Test
+  void matches_expenseRule_skipsIncomeRow() {
+    BankRule r = rule("Revolut", false, true);
+    r.setDirection(BankRuleDirection.EXPENSE);
+    assertTrue(BankMatchRule.matches(r, "Revolut transfer", Transaction.Type.EXPENSE));
+    assertFalse(BankMatchRule.matches(r, "Revolut transfer", Transaction.Type.INCOME));
+  }
+
+  @Test
+  void matches_bothDirection_matchesBothTypes() {
+    BankRule r = rule("Revolut", false, true);
+    r.setDirection(BankRuleDirection.BOTH);
+    assertTrue(BankMatchRule.matches(r, "Revolut", Transaction.Type.INCOME));
+    assertTrue(BankMatchRule.matches(r, "Revolut", Transaction.Type.EXPENSE));
+  }
+
+  @Test
+  void matches_nullDirection_treatedAsBoth() {
+    BankRule r = rule("Revolut", false, true);
+    r.setDirection(null);
+    assertTrue(BankMatchRule.matches(r, "Revolut", Transaction.Type.INCOME));
+    assertTrue(BankMatchRule.matches(r, "Revolut", Transaction.Type.EXPENSE));
+  }
+
+  @Test
+  void matches_defaultDirection_isBoth() {
+    assertEquals(BankRuleDirection.BOTH, rule("x", false, true).getDirection());
   }
 }

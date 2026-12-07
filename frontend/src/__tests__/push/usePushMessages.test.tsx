@@ -1,5 +1,9 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { render, waitFor } from "@testing-library/react";
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { render, waitFor, act, screen } from "@testing-library/react";
+import { MemoryRouter, useLocation } from "react-router-dom";
+
+/** Current router location, read from the DOM. */
+const currentLocation = () => screen.getByTestId("loc").textContent;
 
 vi.mock("../../api/axiosConfig", () => ({
   default: { post: vi.fn().mockResolvedValue({}) },
@@ -7,12 +11,6 @@ vi.mock("../../api/axiosConfig", () => ({
 vi.mock("../../components/ui/ToastNotification", () => ({
   triggerToast: vi.fn(),
 }));
-
-const { navigateMock } = vi.hoisted(() => ({ navigateMock: vi.fn() }));
-vi.mock("react-router-dom", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("react-router-dom")>();
-  return { ...actual, useNavigate: () => navigateMock };
-});
 
 import api from "../../api/axiosConfig";
 import { triggerToast } from "../../components/ui/ToastNotification";
@@ -23,15 +21,22 @@ const mockedToast = triggerToast as unknown as ReturnType<typeof vi.fn>;
 
 const Bridge: React.FC = () => {
   usePushMessages();
-  return null;
+  const loc = useLocation();
+  return <output data-testid="loc">{`${loc.pathname}${loc.search}`}</output>;
 };
 
 let swTarget: EventTarget;
 
+const renderAt = (url: string) =>
+  render(
+    <MemoryRouter initialEntries={[url]}>
+      <Bridge />
+    </MemoryRouter>,
+  );
+
 beforeEach(() => {
   mockedPost.mockClear();
   mockedToast.mockClear();
-  navigateMock.mockClear();
   swTarget = new EventTarget();
   Object.defineProperty(navigator, "serviceWorker", {
     configurable: true,
@@ -39,35 +44,47 @@ beforeEach(() => {
   });
 });
 
-afterEach(() => {
-  window.history.replaceState(null, "", "/");
-});
-
 describe("usePushMessages", () => {
   it("acks the ?notif= param on mount and strips it from the url", async () => {
-    window.history.replaceState(
-      null,
-      "",
-      "/dashboard/w1?tab=transactions&notif=abc123",
-    );
-
-    render(<Bridge />);
+    renderAt("/dashboard/w1?tab=transactions&notif=abc123");
 
     await waitFor(() =>
       expect(mockedPost).toHaveBeenCalledWith("/notifications/abc123/ack"),
     );
-    expect(window.location.search).not.toContain("notif=");
-    expect(window.location.search).toContain("tab=transactions");
+    await waitFor(() =>
+      expect(currentLocation()).toBe("/dashboard/w1?tab=transactions"),
+    );
+  });
+
+  it("acks a notif that arrives by navigation (OPEN_NOTIFICATION)", async () => {
+    renderAt("/settings");
+    await act(async () => {
+      swTarget.dispatchEvent(
+        new MessageEvent("message", {
+          data: {
+            type: "OPEN_NOTIFICATION",
+            url: "/dashboard/w1?tab=transactions&tx=t1&notif=n2",
+          },
+        }),
+      );
+    });
+
+    await waitFor(() =>
+      expect(mockedPost).toHaveBeenCalledWith("/notifications/n2/ack"),
+    );
+    expect(mockedPost).toHaveBeenCalledTimes(1);
+    await waitFor(() =>
+      expect(currentLocation()).toBe("/dashboard/w1?tab=transactions&tx=t1"),
+    );
   });
 
   it("does not ack when there is no notif param", () => {
-    window.history.replaceState(null, "", "/dashboard/w1?tab=transactions");
-    render(<Bridge />);
+    renderAt("/dashboard/w1?tab=transactions");
     expect(mockedPost).not.toHaveBeenCalled();
   });
 
   it("toasts on a PUSH_RECEIVED service-worker message", () => {
-    render(<Bridge />);
+    renderAt("/dashboard");
 
     swTarget.dispatchEvent(
       new MessageEvent("message", {
@@ -89,15 +106,18 @@ describe("usePushMessages", () => {
     );
   });
 
-  it("navigates on an OPEN_NOTIFICATION service-worker message", () => {
-    render(<Bridge />);
+  it("navigates on an OPEN_NOTIFICATION service-worker message", async () => {
+    renderAt("/settings");
+    await act(async () => {
+      swTarget.dispatchEvent(
+        new MessageEvent("message", {
+          data: { type: "OPEN_NOTIFICATION", url: "/dashboard/w1?tab=budget" },
+        }),
+      );
+    });
 
-    swTarget.dispatchEvent(
-      new MessageEvent("message", {
-        data: { type: "OPEN_NOTIFICATION", url: "/dashboard/w1?notif=n1" },
-      }),
+    await waitFor(() =>
+      expect(currentLocation()).toBe("/dashboard/w1?tab=budget"),
     );
-
-    expect(navigateMock).toHaveBeenCalledWith("/dashboard/w1?notif=n1");
   });
 });

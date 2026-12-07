@@ -50,10 +50,8 @@ const BankCallback: React.FC = () => {
               The bank returned an error: {error}
               {desc ? ` (${desc})` : ""}
             </p>
-            <Link
-              to="/dashboard"
-              className="underline-offset-4 hover:underline"
-            >
+            {/* "/" lets RootRedirect pick the right home (ADMIN has no wallet dashboards). */}
+            <Link to="/" className="underline-offset-4 hover:underline">
               Back to dashboard
             </Link>
           </div>
@@ -65,7 +63,8 @@ const BankCallback: React.FC = () => {
           The bank returned an error: {error}
           {desc ? ` (${desc})` : ""}
         </p>
-        <Link to="/dashboard" className="underline">
+        {/* "/" lets RootRedirect pick the right home (ADMIN has no wallet dashboards). */}
+        <Link to="/" className="underline">
           Back to dashboard
         </Link>
       </div>

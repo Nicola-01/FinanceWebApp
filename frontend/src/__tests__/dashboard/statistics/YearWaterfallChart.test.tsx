@@ -67,7 +67,7 @@ describe("YearWaterfallChart", () => {
     expect(screen.getByText("How the year added up")).toBeInTheDocument();
     expect(
       screen.getByText(
-        "Start of the year, each month's net, where you are now.",
+        "Start of the year, each month's income minus spending, what you invested, where you are now.",
       ),
     ).toBeInTheDocument();
   });
@@ -76,7 +76,9 @@ describe("YearWaterfallChart", () => {
     render(<YearWaterfallChart rows={rows} byYear={true} currencySymbol="€" />);
     expect(screen.getByText("How the years added up")).toBeInTheDocument();
     expect(
-      screen.getByText("Each year's net and where you are now."),
+      screen.getByText(
+        "Each year's income minus spending, what you invested, and where you are now.",
+      ),
     ).toBeInTheDocument();
   });
 
@@ -89,7 +91,8 @@ describe("YearWaterfallChart", () => {
       xDataKey: "label",
       aspectRatio: "3 / 1",
       margin: { top: 24, right: 12, bottom: 28, left: 44 },
-      ariaLabel: "Balance at the start, each period's net, and now",
+      ariaLabel:
+        "Balance at the start, each period's income minus spending, what you invested, and now",
     });
   });
 
@@ -184,5 +187,40 @@ describe("YearWaterfallChart loading", () => {
       margin: { top: 24, right: 12, bottom: 28, left: 44 },
     });
     expect(calls.WaterfallChart).toBeUndefined();
+  });
+});
+
+describe("YearWaterfallChart invested step colour", () => {
+  const investRows: WaterfallRow[] = [
+    { label: "Start", value: 1000, total: true },
+    { label: "Jan", value: 250 },
+    { label: "Feb", value: -80 },
+    { label: "Invested", value: -120 },
+    { label: "Now", total: true },
+  ];
+
+  it("scopes an invest-violet rule to the Invested index only", () => {
+    const { container } = render(
+      <YearWaterfallChart
+        rows={investRows}
+        byYear={false}
+        currencySymbol="€"
+      />,
+    );
+    const style = container.querySelector("style");
+    expect(style).not.toBeNull();
+    const css = style!.textContent ?? "";
+    expect(css).toContain(
+      `[data-invest-scope="${container.querySelector("[data-invest-scope]")!.getAttribute("data-invest-scope")}"]`,
+    );
+    expect(css).toContain('data-ts-key$=":i3"');
+    expect(css).toContain("fill:var(--color-app-invest)");
+  });
+
+  it("adds no rule when there is no Invested row", () => {
+    const { container } = render(
+      <YearWaterfallChart rows={rows} byYear={false} currencySymbol="€" />,
+    );
+    expect(container.querySelector("style")).toBeNull();
   });
 });

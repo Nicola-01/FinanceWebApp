@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import type { Wallet } from "../types/domain";
 import { walletSlug } from "../utils/walletSlug";
 
@@ -29,10 +29,12 @@ export function useWalletRouting(
   walletId: string | undefined,
 ): Wallet | null {
   const navigate = useNavigate();
+  // The query (`?tab=`, `?tx=`, `?notif=`) must survive the rewrite: push links carry it.
+  const { search } = useLocation();
 
   // Handles two cases when walletId/list changes:
   // - the resolved wallet's slug differs from the param (old UUID or renamed)
-  //   -> rewrite the URL in canonical form (replace).
+  //   -> rewrite the URL in canonical form (replace), keeping the query.
   // - the param resolves no wallet (e.g. deleted) -> navigate to the first one.
   useEffect(() => {
     if (loading || wallets.length === 0 || !walletId) return;
@@ -40,11 +42,13 @@ export function useWalletRouting(
     if (current) {
       const canonical = walletSlug(current);
       if (walletId !== canonical)
-        navigate(`/dashboard/${canonical}`, { replace: true });
+        navigate(`/dashboard/${canonical}${search}`, { replace: true });
     } else {
-      navigate(`/dashboard/${walletSlug(wallets[0])}`, { replace: true });
+      navigate(`/dashboard/${walletSlug(wallets[0])}${search}`, {
+        replace: true,
+      });
     }
-  }, [walletId, wallets, loading, navigate]);
+  }, [walletId, wallets, loading, navigate, search]);
 
   return resolveWalletParam(wallets, walletId);
 }

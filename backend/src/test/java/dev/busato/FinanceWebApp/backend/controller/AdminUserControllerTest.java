@@ -10,6 +10,7 @@ import dev.busato.FinanceWebApp.backend.dto.AdminInviteRequest;
 import dev.busato.FinanceWebApp.backend.dto.AdminInviteResponse;
 import dev.busato.FinanceWebApp.backend.dto.UserResponse;
 import dev.busato.FinanceWebApp.backend.service.AdminUserInviteService;
+import dev.busato.FinanceWebApp.backend.service.UserActivityService;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -27,6 +28,9 @@ class AdminUserControllerTest extends BaseWebMvcTest {
 
   @org.springframework.test.context.bean.override.mockito.MockitoBean
   private AdminUserInviteService manageUserService;
+
+  @org.springframework.test.context.bean.override.mockito.MockitoBean
+  private UserActivityService userActivityService;
 
   @Test
   void getUsers_ShouldReturn200() throws Exception {

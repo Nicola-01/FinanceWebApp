@@ -64,7 +64,8 @@ const ALL_STATISTICS_WIDGETS: WidgetDef<StatisticsWidgetCtx>[] = [
     id: "year-waterfall",
     span: "full",
     title: "How the year added up",
-    subtitle: "Start of the year, each month's net, where you are now.",
+    subtitle:
+      "Start of the year, each month's income minus spending, what you invested, where you are now.",
     label: "Year",
     icon: faChartSimple,
     render: (ctx, bare) => (

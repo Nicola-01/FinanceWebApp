@@ -78,6 +78,7 @@ describe("BankRuleEditor", () => {
         matchText: "AMZN",
         regex: false,
         ignoreCase: true,
+        direction: "BOTH",
         tag: null,
         renameTo: null,
         reviewFirst: false,
@@ -120,6 +121,7 @@ describe("BankRuleEditor", () => {
       matchText: "AMZN",
       regex: false,
       ignoreCase: true,
+      direction: "BOTH",
       renameTo: null,
       reviewFirst: false,
       dateFromName: false,
@@ -140,6 +142,7 @@ describe("BankRuleEditor", () => {
       matchText: "AMZN",
       regex: false,
       ignoreCase: false,
+      direction: "BOTH",
       tag: { name: "Food" } as Tag,
       renameTo: "Amazon",
       reviewFirst: false,
@@ -160,12 +163,52 @@ describe("BankRuleEditor", () => {
         matchText: "AMZN",
         regex: false,
         ignoreCase: false,
+        direction: "BOTH",
         tag: "Food",
         renameTo: "Amazon",
         reviewFirst: true,
         dateFromName: true,
         clearName: false,
       }),
+    );
+  });
+
+  it("sends the chosen Applies to direction", async () => {
+    bank.createBankRule.mockResolvedValue({ id: "r1" });
+    renderEditor();
+    fireEvent.change(screen.getByLabelText("Rule name"), {
+      target: { value: "Revolut" },
+    });
+    fireEvent.change(screen.getByLabelText("Trigger text"), {
+      target: { value: "Revolut" },
+    });
+    fireEvent.click(screen.getByRole("tab", { name: "Money out" }));
+    fireEvent.click(save());
+    await waitFor(() =>
+      expect(bank.createBankRule).toHaveBeenCalledWith(
+        "w1",
+        expect.objectContaining({ direction: "EXPENSE" }),
+      ),
+    );
+  });
+
+  it("shows the saved direction of an existing rule", () => {
+    renderEditor({
+      id: "r1",
+      name: "Ricarica",
+      matchText: "Ricarica",
+      regex: false,
+      ignoreCase: true,
+      direction: "INCOME",
+      renameTo: null,
+      reviewFirst: false,
+      dateFromName: false,
+      clearName: false,
+      usedBy: [],
+    } as BankRule);
+    expect(screen.getByRole("tab", { name: "Money in" })).toHaveAttribute(
+      "aria-selected",
+      "true",
     );
   });
 
@@ -248,6 +291,32 @@ describe("BankRuleEditor draft and pending", () => {
     });
     expect(
       screen.getByText("No transaction to categorise matches yet"),
+    ).toBeInTheDocument();
+  });
+
+  it("counts only the pending imports the rule direction allows", () => {
+    const pending = [
+      { ...bankTx("Revolut top-up"), type: "INCOME" },
+      { ...bankTx("Revolut transfer"), type: "EXPENSE" },
+    ] as Transaction[];
+    render(
+      <BankRuleEditor
+        open
+        walletId="w1"
+        rule={null}
+        draft={{ name: "Revolut", matchText: "Revolut" }}
+        pending={pending}
+        tags={tags}
+        onClose={onClose}
+        onSaved={onSaved}
+      />,
+    );
+    expect(
+      screen.getByText("Matches 2 transactions to categorise"),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("tab", { name: "Money in" }));
+    expect(
+      screen.getByText("Matches 1 transaction to categorise"),
     ).toBeInTheDocument();
   });
 

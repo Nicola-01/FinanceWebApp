@@ -2,6 +2,7 @@ package dev.busato.FinanceWebApp.backend.controller;
 
 import dev.busato.FinanceWebApp.backend.dto.*;
 import dev.busato.FinanceWebApp.backend.service.AdminUserInviteService;
+import dev.busato.FinanceWebApp.backend.service.UserActivityService;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -16,10 +17,16 @@ import org.springframework.web.bind.annotation.*;
 public class AdminUserController {
 
   private final AdminUserInviteService manageUserService;
+  private final UserActivityService userActivityService;
 
   @GetMapping("/users")
   public ResponseEntity<List<UserResponse>> getUsers() {
     return ResponseEntity.ok(manageUserService.getUsersWithStats());
+  }
+
+  @GetMapping("/users/{id}/activity")
+  public ResponseEntity<UserActivityResponse> getUserActivity(@PathVariable UUID id) {
+    return ResponseEntity.ok(userActivityService.getActivity(id));
   }
 
   @DeleteMapping("/{id}")

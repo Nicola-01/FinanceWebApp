@@ -15,6 +15,7 @@ import dev.busato.FinanceWebApp.backend.exceptions.OpenBankingDisabledException;
 import dev.busato.FinanceWebApp.backend.exceptions.TagNotFoundException;
 import dev.busato.FinanceWebApp.backend.mappers.TagMapper;
 import dev.busato.FinanceWebApp.backend.model.BankRule;
+import dev.busato.FinanceWebApp.backend.model.BankRuleDirection;
 import dev.busato.FinanceWebApp.backend.model.Subscription;
 import dev.busato.FinanceWebApp.backend.model.Tag;
 import dev.busato.FinanceWebApp.backend.model.Transaction;
@@ -72,7 +73,7 @@ class BankRuleServiceTest {
   }
 
   private static BankRuleRequest req(String name, String text) {
-    return new BankRuleRequest(name, text, false, null, null, null, null, null, null);
+    return new BankRuleRequest(name, text, false, null, null, null, null, null, null, null);
   }
 
   private BankRule existing(String name) {
@@ -151,7 +152,7 @@ class BankRuleServiceTest {
                 userId,
                 walletId,
                 new BankRuleRequest(
-                    "A", "B", false, null, "To categorise", null, null, null, null)));
+                    "A", "B", false, null, "To categorise", null, null, null, null, null)));
   }
 
   @Test
@@ -164,7 +165,7 @@ class BankRuleServiceTest {
             service.create(
                 userId,
                 walletId,
-                new BankRuleRequest("A", "B", false, null, "Nope", null, null, null, null)));
+                new BankRuleRequest("A", "B", false, null, "Nope", null, null, null, null, null)));
   }
 
   @Test
@@ -176,11 +177,46 @@ class BankRuleServiceTest {
     service.create(
         userId,
         walletId,
-        new BankRuleRequest("A", "B", false, false, "Food", "Shop", null, null, null));
+        new BankRuleRequest("A", "B", false, false, "Food", "Shop", null, null, null, null));
     verify(ruleRepository)
         .save(
             argThat(
                 r -> r.getTag() == food && "Shop".equals(r.getRenameTo()) && !r.isIgnoreCase()));
+  }
+
+  @Test
+  void create_direction_isSavedAndReturned() {
+    BankRuleResponse r =
+        service.create(
+            userId,
+            walletId,
+            new BankRuleRequest(
+                "A", "B", false, null, null, null, null, null, null, BankRuleDirection.INCOME));
+    assertEquals(BankRuleDirection.INCOME, r.direction());
+    verify(ruleRepository).save(argThat(rule -> rule.getDirection() == BankRuleDirection.INCOME));
+  }
+
+  @Test
+  void create_nullDirection_defaultsToBoth() {
+    BankRuleResponse r = service.create(userId, walletId, req("A", "B"));
+    assertEquals(BankRuleDirection.BOTH, r.direction());
+  }
+
+  @Test
+  void applyToReview_incomeRuleSkipsExpenseImport() {
+    BankRule r = rule("Ricarica", "ricarica");
+    r.setDirection(BankRuleDirection.INCOME);
+    r.setRenameTo("Top-up");
+    Transaction tx = toReview("RICARICA REVOLUT", "ref 1", LocalDate.of(2026, 11, 6));
+    tx.setType(Transaction.Type.EXPENSE);
+    when(ruleRepository.findAllByWalletIdOrderByNameAsc(walletId)).thenReturn(List.of(r));
+    when(transactionRepository.findAllByWalletIdAndImportedTrueAndTagPlaceholderTrue(walletId))
+        .thenReturn(List.of(tx));
+
+    var res = service.applyToReview(userId, walletId);
+
+    assertEquals(0, res.updated());
+    assertEquals("RICARICA REVOLUT", tx.getName());
   }
 
   @Test
@@ -199,7 +235,7 @@ class BankRuleServiceTest {
             service.create(
                 userId,
                 walletId,
-                new BankRuleRequest("A", "(", true, null, null, null, null, null, null)));
+                new BankRuleRequest("A", "(", true, null, null, null, null, null, null, null)));
   }
 
   @Test

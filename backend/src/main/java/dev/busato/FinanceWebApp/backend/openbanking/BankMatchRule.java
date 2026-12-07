@@ -1,6 +1,8 @@
 package dev.busato.FinanceWebApp.backend.openbanking;
 
 import dev.busato.FinanceWebApp.backend.model.BankRule;
+import dev.busato.FinanceWebApp.backend.model.BankRuleDirection;
+import dev.busato.FinanceWebApp.backend.model.Transaction;
 import java.util.Locale;
 import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
@@ -49,9 +51,22 @@ public final class BankMatchRule {
     }
   }
 
-  public static boolean matches(BankRule rule, String bankName) {
+  /** Text match plus direction: a movement of the other type never matches the rule. */
+  public static boolean matches(BankRule rule, String bankName, Transaction.Type type) {
+    if (!appliesTo(rule, type)) return false;
     return matches(
         rule.getMatchText(), rule.isRegex(), rule.isIgnoreCase(), bankName, rule.getId());
+  }
+
+  /** Null direction (legacy rows) means BOTH. */
+  static boolean appliesTo(BankRule rule, Transaction.Type type) {
+    BankRuleDirection direction =
+        rule.getDirection() == null ? BankRuleDirection.BOTH : rule.getDirection();
+    return switch (direction) {
+      case BOTH -> true;
+      case INCOME -> type == Transaction.Type.INCOME;
+      case EXPENSE -> type == Transaction.Type.EXPENSE;
+    };
   }
 
   private static boolean matches(

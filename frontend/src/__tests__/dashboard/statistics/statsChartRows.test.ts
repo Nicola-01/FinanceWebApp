@@ -200,7 +200,12 @@ describe("waterfallRows", () => {
       tx("2026-02-05", 150, "EXPENSE"),
       tx("2026-02-10", 20, "INCOME"),
     ];
-    const rows = waterfallRows(txs, { kind: "year", year: 2026 }, today);
+    const rows = waterfallRows(
+      txs,
+      { kind: "year", year: 2026 },
+      today,
+      new Set(),
+    );
 
     // 1 Jan + Jan..Jun (today is June) + Now
     expect(rows).toHaveLength(8);
@@ -216,7 +221,12 @@ describe("waterfallRows", () => {
       tx("2024-12-01", 50, "INCOME"),
       tx("2025-01-10", 10, "EXPENSE"),
     ];
-    const rows = waterfallRows(txs, { kind: "year", year: 2025 }, today);
+    const rows = waterfallRows(
+      txs,
+      { kind: "year", year: 2025 },
+      today,
+      new Set(),
+    );
 
     expect(rows).toHaveLength(14);
     expect(rows[0]).toEqual({ label: "1 Jan", value: 50, total: true });
@@ -230,6 +240,7 @@ describe("waterfallRows", () => {
         [tx("2026-01-10", 10, "INCOME")],
         { kind: "year", year: 2027 },
         today,
+        new Set(),
       ),
     ).toEqual([]);
   });
@@ -240,7 +251,7 @@ describe("waterfallRows", () => {
       tx("2025-01-01", 40, "EXPENSE"),
       tx("2025-07-01", 10, "INCOME"),
     ];
-    expect(waterfallRows(txs, { kind: "all" }, today)).toEqual([
+    expect(waterfallRows(txs, { kind: "all" }, today, new Set())).toEqual([
       { label: "2023", value: 100 },
       { label: "2024", value: 0 },
       { label: "2025", value: -30 },
@@ -248,8 +259,80 @@ describe("waterfallRows", () => {
     ]);
   });
 
+  it("splits investments out of each month and adds an Invested step before the close", () => {
+    const brokerage = { name: "Brokerage", icon: "tag", colorHex: "#fff" };
+    const txs = [
+      tx("2026-02-01", 1000, "INCOME"),
+      tx("2026-02-05", 300, "EXPENSE"),
+      tx("2026-02-10", 200, "EXPENSE", { tag: brokerage }),
+    ];
+    const invest = new Set(["Brokerage"]);
+    const rows = waterfallRows(
+      txs,
+      { kind: "year", year: 2026 },
+      today,
+      invest,
+    );
+
+    // Feb: 1000 − 300 (investment buy excluded); Invested: −200, placed right before Now.
+    expect(rows[2]).toEqual({ label: "Feb", value: 700 });
+    expect(rows[rows.length - 2]).toEqual({ label: "Invested", value: -200 });
+    expect(rows[rows.length - 1]).toEqual({ label: "Now", total: true });
+    // Steps add up to the full balance change: 1000 − 300 − 200.
+    const steps = rows.reduce(
+      (sum, r) => sum + (r.total ? 0 : (r.value ?? 0)),
+      0,
+    );
+    expect(steps).toBe(500);
+  });
+
+  it("cashed-out investments count as an Invested step with the opposite sign", () => {
+    const brokerage = { name: "Brokerage", icon: "tag", colorHex: "#fff" };
+    const txs = [tx("2026-02-10", 150, "INCOME", { tag: brokerage })];
+    const rows = waterfallRows(
+      txs,
+      { kind: "year", year: 2026 },
+      today,
+      new Set(["Brokerage"]),
+    );
+    expect(rows).toContainEqual({ label: "Invested", value: 150 });
+  });
+
+  it("omits the Invested step when there are no investments", () => {
+    const txs = [
+      tx("2026-02-01", 1000, "INCOME"),
+      tx("2026-02-05", 300, "EXPENSE"),
+    ];
+    const rows = waterfallRows(
+      txs,
+      { kind: "year", year: 2026 },
+      today,
+      new Set(),
+    );
+    expect(rows.map((r) => r.label)).not.toContain("Invested");
+  });
+
+  it("adds the Invested step before Now in the all-time view", () => {
+    const brokerage = { name: "Brokerage", icon: "tag", colorHex: "#fff" };
+    const txs = [
+      tx("2025-03-01", 500, "INCOME"),
+      tx("2025-04-01", 200, "EXPENSE", { tag: brokerage }),
+    ];
+    const rows = waterfallRows(
+      txs,
+      { kind: "all" },
+      today,
+      new Set(["Brokerage"]),
+    );
+    expect(rows).toEqual([
+      { label: "2025", value: 500 },
+      { label: "Invested", value: -200 },
+      { label: "Now", total: true },
+    ]);
+  });
+
   it("returns [] for all-time with no transactions", () => {
-    expect(waterfallRows([], { kind: "all" }, today)).toEqual([]);
+    expect(waterfallRows([], { kind: "all" }, today, new Set())).toEqual([]);
   });
 });
 

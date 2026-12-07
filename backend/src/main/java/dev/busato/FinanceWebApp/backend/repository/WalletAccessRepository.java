@@ -37,6 +37,9 @@ public interface WalletAccessRepository
 
   Optional<WalletAccess> findByWalletIdAndUserId(UUID walletId, UUID userId);
 
+  long countByUserIdAndRoleAndStatus(
+      UUID userId, WalletAccess.WalletRole role, WalletAccess.InvitationStatus status);
+
   boolean existsByWalletIdAndUserId(UUID walletId, UUID userId);
 
   boolean existsByWalletIdAndUserIdAndStatusIn(

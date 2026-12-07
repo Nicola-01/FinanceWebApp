@@ -1,12 +1,30 @@
-import type { Transaction } from "../../types/domain";
+import type { BankRuleDirection, Transaction } from "../../types/domain";
 
 const BANK_NOTE = "Bank: ";
 
-/** Mirrors the backend BankMatchRule: the saved text is trimmed, a regex is a `find`. */
-export function ruleMatches(
-  rule: { matchText: string; regex: boolean; ignoreCase: boolean },
-  bankName: string,
+/** Mirrors BankMatchRule.appliesTo: money-in/out rules skip the other movements. */
+export function directionAllows(
+  direction: BankRuleDirection | undefined,
+  type: Transaction["type"],
 ): boolean {
+  return !direction || direction === "BOTH" || direction === type;
+}
+
+/**
+ * Mirrors the backend BankMatchRule: the saved text is trimmed, a regex is a `find`,
+ * and the rule's direction must allow the movement's type.
+ */
+export function ruleMatches(
+  rule: {
+    matchText: string;
+    regex: boolean;
+    ignoreCase: boolean;
+    direction?: BankRuleDirection;
+  },
+  bankName: string,
+  type: Transaction["type"],
+): boolean {
+  if (!directionAllows(rule.direction, type)) return false;
   const text = rule.matchText.trim();
   if (!text) return false;
   if (!rule.regex) {

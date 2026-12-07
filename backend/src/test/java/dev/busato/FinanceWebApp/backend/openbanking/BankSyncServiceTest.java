@@ -13,6 +13,7 @@ import static org.mockito.Mockito.when;
 import dev.busato.FinanceWebApp.backend.model.BankAccountLink;
 import dev.busato.FinanceWebApp.backend.model.BankConnection;
 import dev.busato.FinanceWebApp.backend.model.BankRule;
+import dev.busato.FinanceWebApp.backend.model.BankRuleDirection;
 import dev.busato.FinanceWebApp.backend.model.ImportedBankTransaction;
 import dev.busato.FinanceWebApp.backend.model.Notification.NotificationType;
 import dev.busato.FinanceWebApp.backend.model.Subscription;
@@ -824,6 +825,24 @@ class BankSyncServiceTest {
   static EbTransaction refund(String ref, String creditor) {
     return new EbTransaction(
         ref, null, new BigDecimal("12.99"), "EUR", "CRDT", "BOOK", DAY, DAY, null, creditor, null);
+  }
+
+  @Test
+  void incomeRule_tagsCreditOnly_debitStaysToCategorise() {
+    Tag food = tag("Food");
+    BankRule r = rule("Top-up", "REVOLUT", food, null);
+    r.setDirection(BankRuleDirection.INCOME);
+    bankRuleRepository.save(r);
+    bankReturns(charge("r1", "9.99", "REVOLUT", DAY), refund("r2", "REVOLUT"));
+
+    service.syncConnection(conn, null);
+
+    Transaction expense =
+        walletTxs().stream().filter(t -> t.getType() == Transaction.Type.EXPENSE).findFirst().get();
+    Transaction income =
+        walletTxs().stream().filter(t -> t.getType() == Transaction.Type.INCOME).findFirst().get();
+    assertThat(expense.getTag().getName()).isEqualTo("To categorise");
+    assertThat(income.getTag()).isEqualTo(food);
   }
 
   @Test

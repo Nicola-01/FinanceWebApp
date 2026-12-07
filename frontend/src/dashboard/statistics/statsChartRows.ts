@@ -110,33 +110,61 @@ export function monthByMonthRows(
   );
 }
 
-/** Running net per slot, framed by an opening total and a closing total. */
+/**
+ * Running balance per slot, framed by an opening and a closing total. Each slot step is
+ * income minus spending without investments; the money put into (or taken out of)
+ * investments is one "Invested" step before the closing total, so the closing balance is unchanged.
+ */
 export function waterfallRows(
   txs: Transaction[],
   period: StatsPeriod,
   today: Date,
+  invest: Set<string>,
 ): WaterfallRow[] {
   if (period.kind === "all") {
     if (txs.length === 0) return [];
-    const rows: WaterfallRow[] = slotsOf(txs, period, today).map((slot) => ({
+    const slots = slotsOf(txs, period, today);
+    const rows: WaterfallRow[] = slots.map((slot) => ({
       label: String(slot.date.getFullYear()),
-      value: netOf(slot.txs),
+      value: sumFlows(slot.txs, invest).net,
     }));
-    return [...rows, { label: "Now", total: true }];
+    return [
+      ...rows,
+      ...investedRows(slots, invest),
+      { label: "Now", total: true },
+    ];
   }
 
   const last = lastMonthOf(period.year, today);
   if (last < 0) return [];
   const opening = netOf(txs.filter((tx) => txYearMonth(tx).year < period.year));
-  const months: WaterfallRow[] = slotsOf(txs, period, today).map((slot) => ({
+  const slots = slotsOf(txs, period, today);
+  const months: WaterfallRow[] = slots.map((slot) => ({
     label: MONTH_LABELS[slot.date.getMonth()],
-    value: netOf(slot.txs),
+    value: sumFlows(slot.txs, invest).net,
   }));
   const closing: WaterfallRow =
     period.year === today.getFullYear()
       ? { label: "Now", total: true }
       : { label: "31 Dec", total: true };
-  return [{ label: "1 Jan", value: opening, total: true }, ...months, closing];
+  return [
+    { label: "1 Jan", value: opening, total: true },
+    ...months,
+    ...investedRows(slots, invest),
+    closing,
+  ];
+}
+
+/** The "Invested" step: minus the invested net over the shown slots; omitted when it is zero. */
+function investedRows(slots: Slot[], invest: Set<string>): WaterfallRow[] {
+  const invested = sumFlows(
+    slots.flatMap((s) => s.txs),
+    invest,
+  ).investedNet;
+  // Tolerance: sums of decimal amounts can leave a float residue instead of exactly 0.
+  return Math.abs(invested) < 0.005
+    ? []
+    : [{ label: "Invested", value: -invested }];
 }
 
 /** End-of-month running balance from the first transaction's month up to today's month. */

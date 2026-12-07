@@ -1,5 +1,5 @@
 import api from "./axiosConfig";
-import type { BankRule } from "../types/domain";
+import type { BankRule, BankRuleDirection } from "../types/domain";
 
 // Online-only (like members/PATs): not routed through the offline ops queue.
 export interface BankAccountLink {
@@ -86,6 +86,8 @@ export interface BankRuleRequest {
   dateFromName: boolean;
   /** Omitted = false. Imports matched by the rule get an empty name. */
   clearName?: boolean;
+  /** Omitted = BOTH. */
+  direction?: BankRuleDirection;
 }
 
 export const listBankRules = (walletId: string) =>
