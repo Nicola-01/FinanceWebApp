@@ -72,8 +72,8 @@ export const StatisticsV2: React.FC<{
     [isLoading, transactions, period, today, invest],
   );
   const waterfall = useMemo(
-    () => (isLoading ? [] : waterfallRows(transactions, period, today)),
-    [isLoading, transactions, period, today],
+    () => (isLoading ? [] : waterfallRows(transactions, period, today, invest)),
+    [isLoading, transactions, period, today, invest],
   );
   const history = useMemo(
     () => (isLoading ? [] : balanceHistory(transactions, today)),

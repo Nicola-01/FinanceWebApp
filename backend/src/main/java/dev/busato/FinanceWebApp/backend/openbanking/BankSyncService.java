@@ -280,7 +280,7 @@ public class BankSyncService {
       UUID bankRuleId = null;
       boolean reviewFirst = false;
       List<BankRule> hits =
-          rules.stream().filter(r -> BankMatchRule.matches(r, row.name())).toList();
+          rules.stream().filter(r -> BankMatchRule.matches(r, row.name(), row.type())).toList();
       if (hits.size() > 1) {
         notes = collision(hits.stream().map(BankRule::getName).toList(), notes);
       } else if (hits.size() == 1) {

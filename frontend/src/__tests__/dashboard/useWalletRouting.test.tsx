@@ -3,7 +3,11 @@ import { renderHook } from "@testing-library/react";
 import type { Wallet } from "../../types/domain";
 
 const navigate = vi.fn();
-vi.mock("react-router-dom", () => ({ useNavigate: () => navigate }));
+let currentSearch = "";
+vi.mock("react-router-dom", () => ({
+  useNavigate: () => navigate,
+  useLocation: () => ({ search: currentSearch }),
+}));
 
 import {
   resolveWalletParam,
@@ -32,7 +36,10 @@ describe("resolveWalletParam", () => {
 });
 
 describe("useWalletRouting", () => {
-  beforeEach(() => navigate.mockReset());
+  beforeEach(() => {
+    navigate.mockReset();
+    currentSearch = "";
+  });
 
   it("does nothing while loading", () => {
     renderHook(() => useWalletRouting(wallets, true, "0000-aaaaa"));
@@ -46,6 +53,15 @@ describe("useWalletRouting", () => {
     expect(result.current).toBe(wallets[0]);
     expect(navigate).toHaveBeenCalledWith(
       `/dashboard/${walletSlug(wallets[0])}`,
+      { replace: true },
+    );
+  });
+
+  it("keeps the query string when rewriting to the canonical slug", () => {
+    currentSearch = "?tab=transactions&tx=t1";
+    renderHook(() => useWalletRouting(wallets, false, "0000-aaaaa"));
+    expect(navigate).toHaveBeenCalledWith(
+      `/dashboard/${walletSlug(wallets[0])}?tab=transactions&tx=t1`,
       { replace: true },
     );
   });

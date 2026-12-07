@@ -2,6 +2,10 @@ import { useEffect, useState } from "react";
 import { ResponsiveOverlay } from "../../components/ui/ResponsiveOverlay.tsx";
 import Button from "../../components/ui/Button.tsx";
 import Toggle from "../../components/ui/Toggle.tsx";
+import {
+  SegmentedControl,
+  type SegmentedOption,
+} from "../../components/ui/SegmentedControl";
 import { Input } from "../../components/ui/Input.tsx";
 import { FieldLabel } from "../../components/ui/FieldLabel";
 import { useUiVersion } from "../../hooks/useUiVersion";
@@ -9,10 +13,21 @@ import { triggerToast } from "../../components/ui/ToastNotification.tsx";
 import { TagPicker } from "../../modals/transaction/TagPicker";
 import { createBankRule, updateBankRule } from "../../api/bankApi";
 import { getApiErrorDetail, getApiErrorTitle } from "../../utils/apiError.ts";
-import type { BankRule, Tag, Transaction } from "../../types/domain";
+import type {
+  BankRule,
+  BankRuleDirection,
+  Tag,
+  Transaction,
+} from "../../types/domain";
 import { bankNameOf, ruleMatches } from "./bankRuleMatch";
 
 const REGEX_ERROR = "Invalid bank match regex";
+
+const DIRECTION_OPTIONS: SegmentedOption<BankRuleDirection>[] = [
+  { value: "BOTH", label: "Both" },
+  { value: "INCOME", label: "Money in" },
+  { value: "EXPENSE", label: "Money out" },
+];
 
 interface Props {
   open: boolean;
@@ -48,6 +63,7 @@ export function BankRuleEditor({
   const [text, setText] = useState("");
   const [regex, setRegex] = useState(false);
   const [ignoreCase, setIgnoreCase] = useState(true);
+  const [direction, setDirection] = useState<BankRuleDirection>("BOTH");
   const [tagName, setTagName] = useState("");
   const [renameTo, setRenameTo] = useState("");
   const [reviewFirst, setReviewFirst] = useState(false);
@@ -67,6 +83,7 @@ export function BankRuleEditor({
     setText(rule?.matchText ?? draftText ?? "");
     setRegex(rule?.regex ?? false);
     setIgnoreCase(rule?.ignoreCase ?? true);
+    setDirection(rule?.direction ?? "BOTH");
     setTagName(rule?.tag?.name ?? draftTag ?? "");
     setRenameTo(rule?.renameTo ?? "");
     setReviewFirst(rule?.reviewFirst ?? false);
@@ -81,7 +98,11 @@ export function BankRuleEditor({
   const matchCount =
     pending && text.trim() !== ""
       ? pending.filter((tx) =>
-          ruleMatches({ matchText: text, regex, ignoreCase }, bankNameOf(tx)),
+          ruleMatches(
+            { matchText: text, regex, ignoreCase, direction },
+            bankNameOf(tx),
+            tx.type,
+          ),
         ).length
       : undefined;
 
@@ -93,6 +114,7 @@ export function BankRuleEditor({
       matchText: text.trim(),
       regex,
       ignoreCase,
+      direction,
       tag: tagName || null,
       renameTo: !clearName && renameTo.trim() ? renameTo.trim() : null,
       reviewFirst,
@@ -193,6 +215,17 @@ export function BankRuleEditor({
               {textError}
             </p>
           )}
+        </div>
+        <div>
+          <FieldLabel>Applies to</FieldLabel>
+          <SegmentedControl<BankRuleDirection>
+            aria-label="Applies to"
+            value={direction}
+            onChange={setDirection}
+            options={DIRECTION_OPTIONS}
+            fullWidth
+            accentColor={accentColor}
+          />
         </div>
         <div className="flex flex-wrap gap-4">
           <Toggle

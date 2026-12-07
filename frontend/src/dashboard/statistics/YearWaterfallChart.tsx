@@ -7,6 +7,7 @@ import {
   Waterfall,
   WaterfallChart,
 } from "@/components/ui/charts";
+import { useId } from "react";
 import { KitNoData } from "./KitChartShared.tsx";
 import { StatCard } from "./StatCard.tsx";
 import { compactAmount } from "./kitChartData.ts";
@@ -24,7 +25,7 @@ interface YearWaterfallChartProps {
   bare?: boolean;
 }
 
-/** v2: waterfall of the balance from the start of the period through each period's net to now. */
+/** v2: waterfall of the balance from the start of the period through each period's spending (investments split out) to now. */
 export function YearWaterfallChart({
   rows,
   byYear,
@@ -33,10 +34,13 @@ export function YearWaterfallChart({
   bare = false,
 }: YearWaterfallChartProps) {
   const { income, expense, neutral } = useChartPalette();
+  const scope = useId();
+  // The kit has no per-bar fill: recolour the Invested step (main bar + hover copy) to the invest violet.
+  const investedIndex = rows.findIndex((r) => r.label === "Invested");
   const title = byYear ? "How the years added up" : "How the year added up";
   const sub = byYear
-    ? "Each year's net and where you are now."
-    : "Start of the year, each month's net, where you are now.";
+    ? "Each year's income minus spending, what you invested, and where you are now."
+    : "Start of the year, each month's income minus spending, what you invested, where you are now.";
   const fmt = (v: number) =>
     (v < 0 ? "−" : "") +
     Math.round(Math.abs(v)).toLocaleString("it-IT") +
@@ -53,29 +57,34 @@ export function YearWaterfallChart({
       ) : rows.length === 0 || rows.every((r) => !r.value) ? (
         <KitNoData />
       ) : (
-        <WaterfallChart
-          data={rows}
-          xDataKey="label"
-          aspectRatio="3 / 1"
-          margin={{ top: 24, right: 12, bottom: 28, left: 44 }}
-          ariaLabel="Balance at the start, each period's net, and now"
-        >
-          <Grid horizontal />
-          <Waterfall
-            dataKey="value"
-            totalKey="total"
-            positiveFill={income}
-            negativeFill={expense}
-            totalFill={neutral}
-            showConnectors
-            showValues
-            formatValue={fmt}
-            radius={4}
-          />
-          <BarXAxis showAllLabels />
-          <BarYAxis numTicks={4} formatValue={compactAmount} />
-          <ChartTooltip />
-        </WaterfallChart>
+        <div data-invest-scope={scope}>
+          {investedIndex >= 0 && (
+            <style>{`[data-invest-scope="${scope}"] rect[data-ts-key^="wf-bars"][data-ts-key$=":i${investedIndex}"]{fill:var(--color-app-invest)}`}</style>
+          )}
+          <WaterfallChart
+            data={rows}
+            xDataKey="label"
+            aspectRatio="3 / 1"
+            margin={{ top: 24, right: 12, bottom: 28, left: 44 }}
+            ariaLabel="Balance at the start, each period's income minus spending, what you invested, and now"
+          >
+            <Grid horizontal />
+            <Waterfall
+              dataKey="value"
+              totalKey="total"
+              positiveFill={income}
+              negativeFill={expense}
+              totalFill={neutral}
+              showConnectors
+              showValues
+              formatValue={fmt}
+              radius={4}
+            />
+            <BarXAxis showAllLabels />
+            <BarYAxis numTicks={4} formatValue={compactAmount} />
+            <ChartTooltip />
+          </WaterfallChart>
+        </div>
       )}
     </StatCard>
   );

@@ -2,6 +2,7 @@ package dev.busato.FinanceWebApp.backend.repository;
 
 import dev.busato.FinanceWebApp.backend.model.Tag;
 import dev.busato.FinanceWebApp.backend.model.Transaction;
+import dev.busato.FinanceWebApp.backend.model.WalletAccess;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Collection;
@@ -36,6 +37,32 @@ public interface TransactionRepository extends JpaRepository<Transaction, UUID> 
 
   List<Transaction> findAllBySubscriptionIdAndTransactionDateBetween(
       UUID subscriptionId, LocalDate from, LocalDate to);
+
+  /** Columns the admin activity stats need; no amount is ever selected. */
+  interface ActivityRow {
+    UUID getId();
+
+    LocalDate getTransactionDate();
+
+    boolean isImported();
+
+    UUID getSubscriptionId();
+  }
+
+  /** Activity rows of every transaction in the wallets where the user holds the given access. */
+  @Query(
+      """
+      SELECT t.id AS id, t.transactionDate AS transactionDate, t.imported AS imported,
+             t.subscription.id AS subscriptionId
+      FROM Transaction t
+      WHERE t.wallet.id IN (
+        SELECT wa.wallet.id FROM WalletAccess wa
+        WHERE wa.user.id = :userId AND wa.role = :role AND wa.status = :status)
+      """)
+  List<ActivityRow> findActivityRowsInWalletsOwnedBy(
+      @Param("userId") UUID userId,
+      @Param("role") WalletAccess.WalletRole role,
+      @Param("status") WalletAccess.InvitationStatus status);
 
   boolean existsByIdAndWalletId(UUID id, UUID walletId);
 

@@ -86,7 +86,8 @@ const SettingsPage: React.FC = () => {
                 {/* Back link sits as the header of the settings nav, above the sections. */}
                 <button
                   type="button"
-                  onClick={() => navigate("/dashboard")}
+                  // "/" lets RootRedirect send ADMIN to /admin/dashboard (no wallet dashboards).
+                  onClick={() => navigate("/")}
                   className="inline-flex items-center gap-2 text-sm font-semibold text-app-muted transition-colors hover:text-app-text"
                 >
                   <FontAwesomeIcon icon={faArrowLeft} />

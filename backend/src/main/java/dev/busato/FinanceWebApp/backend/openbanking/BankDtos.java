@@ -3,6 +3,7 @@ package dev.busato.FinanceWebApp.backend.openbanking;
 import dev.busato.FinanceWebApp.backend.dto.TagResponse;
 import dev.busato.FinanceWebApp.backend.model.BankAccountLink;
 import dev.busato.FinanceWebApp.backend.model.BankConnection;
+import dev.busato.FinanceWebApp.backend.model.BankRuleDirection;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import java.time.Instant;
@@ -24,7 +25,8 @@ public final class BankDtos {
 
   /**
    * {@code ignoreCase} null = true; {@code tag} is a tag name, null/blank = none; {@code
-   * reviewFirst}, {@code dateFromName} and {@code clearName} null = false.
+   * reviewFirst}, {@code dateFromName} and {@code clearName} null = false; {@code direction} null =
+   * BOTH.
    */
   public record BankRuleRequest(
       String name,
@@ -35,7 +37,8 @@ public final class BankDtos {
       String renameTo,
       Boolean reviewFirst,
       Boolean dateFromName,
-      Boolean clearName) {}
+      Boolean clearName,
+      BankRuleDirection direction) {}
 
   public record BankRuleResponse(
       UUID id,
@@ -48,6 +51,7 @@ public final class BankDtos {
       boolean reviewFirst,
       boolean dateFromName,
       boolean clearName,
+      BankRuleDirection direction,
       long transactionCount,
       List<String> usedBy,
       Instant updatedAt) {}

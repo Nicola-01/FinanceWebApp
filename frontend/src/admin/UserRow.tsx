@@ -10,7 +10,23 @@ interface UserRowProps {
   user: User;
   onDelete: (user: User) => void;
   onToggleOpenBanking: (user: User, enabled: boolean) => void;
+  /** Opens the user's activity panel; the name is the trigger. */
+  onOpenActivity?: (user: User) => void;
 }
+
+const NameButton: React.FC<{
+  user: User;
+  onOpen?: (user: User) => void;
+  className: string;
+}> = ({ user, onOpen, className }) => (
+  <button
+    type="button"
+    onClick={() => onOpen?.(user)}
+    className={`text-left hover:underline focus-visible:underline focus-visible:outline-none ${className}`}
+  >
+    {user.name}
+  </button>
+);
 
 // Format the join date as "25 Oct 2023"
 const formatDate = (dateString?: string) => {
@@ -27,6 +43,7 @@ const UserRow: React.FC<UserRowProps> = ({
   user,
   onDelete,
   onToggleOpenBanking,
+  onOpenActivity,
 }) => {
   const [ui] = useUiVersion();
 
@@ -34,7 +51,13 @@ const UserRow: React.FC<UserRowProps> = ({
     // ui-v2-switch: desktop table row (same columns as v1, shared controls).
     return (
       <tr className="border-b border-app-border transition-colors last:border-0 hover:bg-app-hover/50">
-        <td className="px-4 py-3 font-semibold text-app-text">{user.name}</td>
+        <td className="px-4 py-3">
+          <NameButton
+            user={user}
+            onOpen={onOpenActivity}
+            className="font-semibold text-app-text"
+          />
+        </td>
         <td className="px-4 py-3 text-[13px] tabular-nums text-app-muted">
           {formatDate(user.createdAt)}
         </td>
@@ -69,7 +92,13 @@ const UserRow: React.FC<UserRowProps> = ({
 
   return (
     <tr className="animate-[fadeIn_0.3s_ease-out] border-b border-app-border transition-colors duration-200 hover:bg-app-hover/50">
-      <td className="p-4.5 font-bold text-app-text"> {user.name} </td>
+      <td className="p-4.5">
+        <NameButton
+          user={user}
+          onOpen={onOpenActivity}
+          className="font-bold text-app-text"
+        />
+      </td>
       <td className="p-4.5 font-app-mono text-[0.9rem] text-app-muted">
         {formatDate(user.createdAt)}
       </td>
@@ -103,11 +132,16 @@ export const UserListItem: React.FC<UserRowProps> = ({
   user,
   onDelete,
   onToggleOpenBanking,
+  onOpenActivity,
 }) => (
   <li className="flex min-h-14 items-center gap-3 px-4 py-3">
     <div className="min-w-0 flex-1">
-      <div className="truncate text-[14px] font-semibold text-app-text">
-        {user.name}
+      <div className="truncate">
+        <NameButton
+          user={user}
+          onOpen={onOpenActivity}
+          className="max-w-full truncate text-[14px] font-semibold text-app-text"
+        />
       </div>
       <div className="text-[13px] tabular-nums text-app-muted">
         {formatDate(user.createdAt)} · {user.wallets ?? 0} wallets ·{" "}

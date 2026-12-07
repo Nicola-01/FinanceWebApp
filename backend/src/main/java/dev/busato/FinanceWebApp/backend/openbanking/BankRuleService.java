@@ -3,6 +3,7 @@ package dev.busato.FinanceWebApp.backend.openbanking;
 import dev.busato.FinanceWebApp.backend.exceptions.TagNotFoundException;
 import dev.busato.FinanceWebApp.backend.mappers.TagMapper;
 import dev.busato.FinanceWebApp.backend.model.BankRule;
+import dev.busato.FinanceWebApp.backend.model.BankRuleDirection;
 import dev.busato.FinanceWebApp.backend.model.Subscription;
 import dev.busato.FinanceWebApp.backend.model.Tag;
 import dev.busato.FinanceWebApp.backend.model.Transaction;
@@ -100,7 +101,8 @@ public class BankRuleService {
     for (Transaction tx :
         transactionRepository.findAllByWalletIdAndImportedTrueAndTagPlaceholderTrue(walletId)) {
       String bankName = bankName(tx);
-      List<BankRule> hits = rules.stream().filter(r -> BankMatchRule.matches(r, bankName)).toList();
+      List<BankRule> hits =
+          rules.stream().filter(r -> BankMatchRule.matches(r, bankName, tx.getType())).toList();
       if (hits.size() > 1) collisions++;
       if (hits.size() == 1 && applyRule(hits.get(0), tx, bankName)) {
         tx.setBankRuleId(hits.get(0).getId());
@@ -159,6 +161,7 @@ public class BankRuleService {
     rule.setReviewFirst(Boolean.TRUE.equals(req.reviewFirst()));
     rule.setDateFromName(Boolean.TRUE.equals(req.dateFromName()));
     rule.setClearName(Boolean.TRUE.equals(req.clearName()));
+    rule.setDirection(req.direction() == null ? BankRuleDirection.BOTH : req.direction());
     rule.setTag(resolveTag(req.tag(), walletId));
     BankMatchRule.validate(rule);
     ruleRepository
@@ -203,6 +206,7 @@ public class BankRuleService {
         r.isReviewFirst(),
         r.isDateFromName(),
         r.isClearName(),
+        r.getDirection() == null ? BankRuleDirection.BOTH : r.getDirection(),
         transactionCount,
         usedBy(r),
         r.getUpdatedAt());

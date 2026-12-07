@@ -6,6 +6,7 @@ import {
   faSortUp,
 } from "@fortawesome/free-solid-svg-icons";
 import UserRow, { UserListItem } from "./UserRow";
+import { UserActivityPanel } from "./UserActivityPanel";
 import SearchInput from "../components/ui/SearchInput";
 import { Card } from "../components/ui/Card";
 import { useUiVersion } from "../hooks/useUiVersion";
@@ -31,6 +32,8 @@ export const UserDirectory: React.FC<UserDirectoryProps> = ({
   // Local state for searching and sorting
   const [searchTerm, setSearchTerm] = useState("");
   const [sortConfig, setSortConfig] = useState<SortConfig>(null);
+  // User whose activity popup is open (null = closed).
+  const [activityUser, setActivityUser] = useState<User | null>(null);
 
   // Sorting logic handler
   const requestSort = (key: keyof User) => {
@@ -99,165 +102,180 @@ export const UserDirectory: React.FC<UserDirectoryProps> = ({
       </th>
     );
     return (
-      <Card padding="none">
-        <div className="flex flex-wrap items-center justify-between gap-3.5 px-5 pt-5 sm:px-6 sm:pt-6">
-          <h3 className="m-0 font-display text-lg font-semibold tracking-[-0.02em] text-app-text">
-            Users
-          </h3>
-          <div className="w-full sm:w-[300px]">
-            <SearchInput
-              value={searchTerm}
-              onChange={setSearchTerm}
-              placeholder="Search by name…"
-            />
-          </div>
-        </div>
-
-        {processedUsers.length === 0 ? (
-          <p className="px-5 pb-5 text-center text-[13px] text-app-muted sm:px-6">
-            No users found.
-          </p>
-        ) : (
-          <>
-            <div className="hidden max-h-[560px] overflow-auto lg:block">
-              <table className="w-full border-collapse text-left text-[14px]">
-                <thead>
-                  <tr>
-                    {sortTh("User", "name")}
-                    {sortTh("Joined", "createdAt")}
-                    {sortTh("Wallets", "wallets", "text-right")}
-                    {sortTh("Transactions", "transactions", "text-right")}
-                    <th
-                      scope="col"
-                      className="sticky top-0 z-10 border-b border-app-border bg-app-card px-4 py-3 text-[13px] font-medium text-app-muted"
-                    >
-                      Open Banking
-                    </th>
-                    <th
-                      scope="col"
-                      className="sticky top-0 z-10 border-b border-app-border bg-app-card px-4 py-3 text-right text-[13px] font-medium text-app-muted"
-                    >
-                      <span className="sr-only">Actions</span>
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {processedUsers.map((user) => (
-                    <UserRow
-                      key={user.id}
-                      user={user}
-                      onDelete={onDeleteClick}
-                      onToggleOpenBanking={onToggleOpenBanking}
-                    />
-                  ))}
-                </tbody>
-              </table>
+      <>
+        <Card padding="none">
+          <div className="flex flex-wrap items-center justify-between gap-3.5 px-5 pt-5 sm:px-6 sm:pt-6">
+            <h3 className="m-0 font-display text-lg font-semibold tracking-[-0.02em] text-app-text">
+              Users
+            </h3>
+            <div className="w-full sm:w-[300px]">
+              <SearchInput
+                value={searchTerm}
+                onChange={setSearchTerm}
+                placeholder="Search by name…"
+              />
             </div>
-            <ul className="divide-y divide-app-border border-t border-app-border lg:hidden">
-              {processedUsers.map((user) => (
-                <UserListItem
-                  key={user.id}
-                  user={user}
-                  onDelete={onDeleteClick}
-                  onToggleOpenBanking={onToggleOpenBanking}
-                />
-              ))}
-            </ul>
-          </>
-        )}
-      </Card>
+          </div>
+
+          {processedUsers.length === 0 ? (
+            <p className="px-5 pb-5 text-center text-[13px] text-app-muted sm:px-6">
+              No users found.
+            </p>
+          ) : (
+            <>
+              <div className="hidden max-h-[560px] overflow-auto lg:block">
+                <table className="w-full border-collapse text-left text-[14px]">
+                  <thead>
+                    <tr>
+                      {sortTh("User", "name")}
+                      {sortTh("Joined", "createdAt")}
+                      {sortTh("Wallets", "wallets", "text-right")}
+                      {sortTh("Transactions", "transactions", "text-right")}
+                      <th
+                        scope="col"
+                        className="sticky top-0 z-10 border-b border-app-border bg-app-card px-4 py-3 text-[13px] font-medium text-app-muted"
+                      >
+                        Open Banking
+                      </th>
+                      <th
+                        scope="col"
+                        className="sticky top-0 z-10 border-b border-app-border bg-app-card px-4 py-3 text-right text-[13px] font-medium text-app-muted"
+                      >
+                        <span className="sr-only">Actions</span>
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {processedUsers.map((user) => (
+                      <UserRow
+                        key={user.id}
+                        user={user}
+                        onDelete={onDeleteClick}
+                        onToggleOpenBanking={onToggleOpenBanking}
+                        onOpenActivity={setActivityUser}
+                      />
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <ul className="divide-y divide-app-border border-t border-app-border lg:hidden">
+                {processedUsers.map((user) => (
+                  <UserListItem
+                    key={user.id}
+                    user={user}
+                    onDelete={onDeleteClick}
+                    onToggleOpenBanking={onToggleOpenBanking}
+                    onOpenActivity={setActivityUser}
+                  />
+                ))}
+              </ul>
+            </>
+          )}
+        </Card>
+        <UserActivityPanel
+          user={activityUser}
+          onClose={() => setActivityUser(null)}
+        />
+      </>
     );
   }
 
   return (
-    <Card padding="md">
-      {/* Header & Search Bar */}
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-[15px]">
-        <h4 className="m-0 text-[1.05rem] font-semibold text-app-text">
-          User Directory
-        </h4>
-        <div className="w-full sm:w-[300px]">
-          <SearchInput
-            value={searchTerm}
-            onChange={setSearchTerm}
-            placeholder="Search by name..."
-          />
+    <>
+      <Card padding="md">
+        {/* Header & Search Bar */}
+        <div className="mb-5 flex flex-wrap items-center justify-between gap-[15px]">
+          <h4 className="m-0 text-[1.05rem] font-semibold text-app-text">
+            User Directory
+          </h4>
+          <div className="w-full sm:w-[300px]">
+            <SearchInput
+              value={searchTerm}
+              onChange={setSearchTerm}
+              placeholder="Search by name..."
+            />
+          </div>
         </div>
-      </div>
 
-      {/* Scrollable Table */}
-      <div className="max-h-[600px] overflow-y-auto rounded-[var(--r-input)] border border-app-border">
-        <table className="w-full border-collapse text-left">
-          <thead>
-            <tr>
-              <th
-                className={headerCellClass}
-                onClick={() => requestSort("name")}
-              >
-                User{" "}
-                <FontAwesomeIcon
-                  icon={getSortIcon("name")}
-                  className="ml-1 opacity-70"
-                />
-              </th>
-              <th
-                className={headerCellClass}
-                onClick={() => requestSort("createdAt")}
-              >
-                Joined{" "}
-                <FontAwesomeIcon
-                  icon={getSortIcon("createdAt")}
-                  className="ml-1 opacity-70"
-                />
-              </th>
-              <th
-                className={headerCellClass}
-                onClick={() => requestSort("wallets")}
-              >
-                Wallets{" "}
-                <FontAwesomeIcon
-                  icon={getSortIcon("wallets")}
-                  className="ml-1 opacity-70"
-                />
-              </th>
-              <th
-                className={headerCellClass}
-                onClick={() => requestSort("transactions")}
-              >
-                Transactions{" "}
-                <FontAwesomeIcon
-                  icon={getSortIcon("transactions")}
-                  className="ml-1 opacity-70"
-                />
-              </th>
-              <th className="sticky top-0 z-10 border-b border-app-border bg-app-card p-[18px] font-semibold text-app-muted">
-                Open Banking
-              </th>
-              <th className="sticky top-0 z-10 border-b border-app-border bg-app-card p-[18px] font-semibold text-app-muted">
-                Action
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {processedUsers.length > 0 ? (
-              processedUsers.map((user) => (
-                <UserRow
-                  key={user.id}
-                  user={user}
-                  onDelete={onDeleteClick}
-                  onToggleOpenBanking={onToggleOpenBanking}
-                />
-              ))
-            ) : (
+        {/* Scrollable Table */}
+        <div className="max-h-[600px] overflow-y-auto rounded-[var(--r-input)] border border-app-border">
+          <table className="w-full border-collapse text-left">
+            <thead>
               <tr>
-                <td colSpan={6} className="p-5 text-center text-app-muted">
-                  No users found.
-                </td>
+                <th
+                  className={headerCellClass}
+                  onClick={() => requestSort("name")}
+                >
+                  User{" "}
+                  <FontAwesomeIcon
+                    icon={getSortIcon("name")}
+                    className="ml-1 opacity-70"
+                  />
+                </th>
+                <th
+                  className={headerCellClass}
+                  onClick={() => requestSort("createdAt")}
+                >
+                  Joined{" "}
+                  <FontAwesomeIcon
+                    icon={getSortIcon("createdAt")}
+                    className="ml-1 opacity-70"
+                  />
+                </th>
+                <th
+                  className={headerCellClass}
+                  onClick={() => requestSort("wallets")}
+                >
+                  Wallets{" "}
+                  <FontAwesomeIcon
+                    icon={getSortIcon("wallets")}
+                    className="ml-1 opacity-70"
+                  />
+                </th>
+                <th
+                  className={headerCellClass}
+                  onClick={() => requestSort("transactions")}
+                >
+                  Transactions{" "}
+                  <FontAwesomeIcon
+                    icon={getSortIcon("transactions")}
+                    className="ml-1 opacity-70"
+                  />
+                </th>
+                <th className="sticky top-0 z-10 border-b border-app-border bg-app-card p-[18px] font-semibold text-app-muted">
+                  Open Banking
+                </th>
+                <th className="sticky top-0 z-10 border-b border-app-border bg-app-card p-[18px] font-semibold text-app-muted">
+                  Action
+                </th>
               </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
-    </Card>
+            </thead>
+            <tbody>
+              {processedUsers.length > 0 ? (
+                processedUsers.map((user) => (
+                  <UserRow
+                    key={user.id}
+                    user={user}
+                    onDelete={onDeleteClick}
+                    onToggleOpenBanking={onToggleOpenBanking}
+                    onOpenActivity={setActivityUser}
+                  />
+                ))
+              ) : (
+                <tr>
+                  <td colSpan={6} className="p-5 text-center text-app-muted">
+                    No users found.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </Card>
+      <UserActivityPanel
+        user={activityUser}
+        onClose={() => setActivityUser(null)}
+      />
+    </>
   );
 };

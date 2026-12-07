@@ -73,7 +73,10 @@ describe("BankCallback", () => {
   it("shows the bank error without calling the API", () => {
     renderAt("/bank/callback?error=access_denied");
     expect(screen.getByText(/access_denied/)).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: /back/i })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /back/i })).toHaveAttribute(
+      "href",
+      "/",
+    );
     expect(complete).not.toHaveBeenCalled();
   });
 
