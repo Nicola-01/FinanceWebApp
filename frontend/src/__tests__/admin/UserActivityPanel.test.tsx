@@ -75,7 +75,8 @@ describe("UserActivityPanel", () => {
     expect(screen.getByText("last 12 weeks")).toBeInTheDocument();
     expect(screen.getByText("9")).toBeInTheDocument();
     expect(screen.getByText("12")).toBeInTheDocument();
-    expect(screen.getByText("in 2 wallets owned")).toBeInTheDocument();
+    const walletsCount = screen.getByText("2", { selector: "strong" });
+    expect(walletsCount.parentElement?.textContent).toBe("in 2 wallets owned");
     expect(screen.getByText("Joined 25 Oct 2023")).toBeInTheDocument();
     expect(api.get).toHaveBeenCalledWith("/admin/management/users/u1/activity");
   });

@@ -104,4 +104,32 @@ public class WalletAccessRepositoryTest {
     assertTrue(found.isPresent());
     assertEquals(testAccess.getRole(), found.get().getRole());
   }
+
+  @Test
+  void countByUserIdAndRoleAndStatus_ShouldExcludeDemoWallets() {
+    Wallet normal = new Wallet();
+    normal.setName("Real Wallet");
+    normal.setCurrency("EUR");
+    normal = entityManager.persistAndFlush(normal);
+    Wallet demo = new Wallet();
+    demo.setName("Demo Wallet");
+    demo.setCurrency("EUR");
+    demo = entityManager.persistAndFlush(demo);
+    for (Wallet w : List.of(normal, demo)) {
+      WalletAccess owner = new WalletAccess();
+      owner.setId(new WalletAccess.WalletAccessId(testUser.getId(), w.getId()));
+      owner.setUser(testUser);
+      owner.setWallet(w);
+      owner.setRole(WalletAccess.WalletRole.OWNER);
+      owner.setStatus(WalletAccess.InvitationStatus.ACCEPTED);
+      entityManager.persistAndFlush(owner);
+    }
+
+    assertEquals(
+        1,
+        walletAccessRepository.countByUserIdAndRoleAndStatus(
+            testUser.getId(),
+            WalletAccess.WalletRole.OWNER,
+            WalletAccess.InvitationStatus.ACCEPTED));
+  }
 }

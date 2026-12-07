@@ -8,6 +8,8 @@ import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
 @Repository
@@ -37,8 +39,17 @@ public interface WalletAccessRepository
 
   Optional<WalletAccess> findByWalletIdAndUserId(UUID walletId, UUID userId);
 
+  // demo wallets are excluded from admin activity stats
+  @Query(
+      """
+      SELECT COUNT(wa) FROM WalletAccess wa
+      WHERE wa.user.id = :userId AND wa.role = :role AND wa.status = :status
+        AND wa.wallet.name NOT IN ('Demo Wallet', 'Portafoglio Demo')
+      """)
   long countByUserIdAndRoleAndStatus(
-      UUID userId, WalletAccess.WalletRole role, WalletAccess.InvitationStatus status);
+      @Param("userId") UUID userId,
+      @Param("role") WalletAccess.WalletRole role,
+      @Param("status") WalletAccess.InvitationStatus status);
 
   boolean existsByWalletIdAndUserId(UUID walletId, UUID userId);
 
