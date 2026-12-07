@@ -47,7 +47,15 @@ node_modules/
 
 OpenBanking/
 
-mcp-server/test/
+# Python
+__pycache__/
+*.pyc
+
+# mcp-server/test: old demo/scratch scripts (real unit tests stay tracked)
+mcp-server/test/Oauth_back.py
+mcp-server/test/Oauth_mcpServerDemo.py
+mcp-server/test/generate_test_token_JWT.py
+mcp-server/test/mcp_server_baseDemo.py
 
 graphify-out/cache/
 

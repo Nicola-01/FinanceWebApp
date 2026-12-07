@@ -32,6 +32,9 @@ from starlette.middleware.cors import CORSMiddleware
 from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 
+from analytics import averages, cashflow, core, quality
+from analytics.core import investment_tag_names
+
 # ──────────────────────────────────────────────────────────────────────
 # Configuration
 # ──────────────────────────────────────────────────────────────────────
@@ -345,9 +348,13 @@ async def get_transactions(
         ctx: Context[ServerSession, AppContext],
         date_from: Annotated[str | None, Field(description="Optional start date filter in YYYY-MM-DD format.")] = None,
         date_until: Annotated[str | None, Field(description="Optional end date filter in YYYY-MM-DD format.")] = None,
-        tags: Annotated[list[str] | None, Field(description="Optional list of tag names to filter by (case-insensitive).")] = None,
+        tags: Annotated[list[str] | None, Field(description="Optional list of tag names to filter by (case-insensitive, subtags included).")] = None,
 ) -> str:
     """Retrieve and optionally filter transactions for a specific wallet. Requires READ permission."""
+    filter_tags = None
+    if tags:
+        raw_tags = await _backend_request(ctx, method="GET", path=f"/api/tags/{wallet_id}")
+        filter_tags = {t.lower() for t in core.subtree(raw_tags if isinstance(raw_tags, list) else [], tags)}
     raw_transactions = await _backend_request(
         ctx,
         method="GET",
@@ -359,9 +366,6 @@ async def get_transactions(
             "id", "name", "tag", "amount", "originalAmount",
             "originalCurrency", "exchangeValue", "type", "notes", "transactionDate"
         }
-
-        # Pre-process tags for case-insensitive filtering
-        filter_tags = {t.lower() for t in tags} if tags else None
 
         optimized_transactions = []
         for transaction in raw_transactions:
@@ -400,23 +404,6 @@ async def get_transactions(
 
     # Return the "slimmed down" version to the LLM
     return json.dumps(optimized_transactions, indent=2, default=str)
-
-
-def investment_tag_names(tags: list[dict]) -> set[str]:
-    """Names of tags that are investments: flagged themselves or under a flagged ancestor."""
-    by_name = {t.get("name"): t for t in tags}
-    names: set[str] = set()
-    for tag in tags:
-        seen: set[str] = set()
-        cur = tag
-        # Walk up the parent chain; `seen` stops the walk on a corrupt cycle.
-        while cur is not None and cur.get("name") not in seen:
-            seen.add(cur.get("name"))
-            if cur.get("investment"):
-                names.add(tag.get("name"))
-                break
-            cur = by_name.get(cur.get("parentName"))
-    return names
 
 
 def is_investment_tx(tx: dict, investments: set[str]) -> bool:
@@ -473,7 +460,7 @@ async def get_wallet_statistics(
 
                 tag_info = tx.get("tag")
                 if not isinstance(tag_info, dict):
-                    continue
+                    tag_info = {"name": core.UNCATEGORIZED}
 
                 # Fallback: if parentName is missing/null, use the tag name itself as parent
                 sub_name = tag_info.get("name", "Uncategorized")
@@ -1126,8 +1113,8 @@ async def get_financial_timeseries(
     if date_from:
         start = date.fromisoformat(date_from)
     else:
-        # Default: 12 months ago
-        start = today.replace(year=today.year - 1)
+        # Default: 12 months ago (add_months is safe on Feb 29)
+        start = core.add_months(today, -12).replace(day=min(today.day, 28))
     if date_until:
         end = date.fromisoformat(date_until)
     else:
@@ -1180,12 +1167,19 @@ async def get_financial_timeseries(
 
         buckets[key]["transaction_count"] += 1
 
-        # Track per-tag spending
+        # Track per-tag spending (expenses only: mixing in income would distort the ranking)
+        if tx_type != "EXPENSE" or is_investment_tx(tx, investments):
+            continue
         tag_info = tx.get("tag")
         tag_name = tag_info.get("name", "Uncategorized") if isinstance(tag_info, dict) else "Uncategorized"
         buckets[key]["tags"][tag_name] += amount
 
-    # -- Build sorted time-series --
+    # -- Build sorted time-series: every period of the range, empty ones included, so the
+    # per-period averages below are not inflated by skipping quiet periods --
+    day = start
+    while day <= end:
+        buckets[bucket_key(day)]  # defaultdict creates the empty bucket
+        day += timedelta(days=1)
     sorted_keys = sorted(buckets.keys())
     cumulative_balance = 0.0
     timeseries = []
@@ -1300,6 +1294,319 @@ async def get_financial_timeseries(
         result["recurringProjection"] = subscription_summary
 
     return json.dumps(result, indent=2, default=str)
+
+
+# ──────────────────────────────────────────────────────────────────────
+# Analytics tools — read-only aggregates computed in `analytics/` (pure, unit-tested)
+# ──────────────────────────────────────────────────────────────────────
+WalletIds = Annotated[list[str] | None, Field(description="Wallet UUIDs to analyse together. Null = every wallet the token can read. Amounts are summed as-is, so mix only wallets with the same currency.")]
+DateFrom = Annotated[str | None, Field(description="Start date YYYY-MM-DD. Defaults to the start of the default window.")]
+DateUntil = Annotated[str | None, Field(description="End date YYYY-MM-DD. Defaults to today.")]
+ExcludePartial = Annotated[bool, Field(description="Drop the still-running current month so it does not drag averages down.")]
+TagNames = Annotated[list[str], Field(description="Tag names (case-insensitive); their subtags are always included.")]
+
+
+async def _load(ctx, wallet_ids: list[str] | None, *, subscriptions: bool = False) -> dict:
+    """Transactions (tagged with `_wallet` / `_investment`), tags and optionally subscriptions of the wallets."""
+    wallets = await _backend_request(ctx, method="GET", path="/api/wallets")
+    wallets = [w for w in wallets if not wallet_ids or w.get("id") in wallet_ids] if isinstance(wallets, list) else []
+    if wallet_ids and len(wallets) < len(set(wallet_ids)):
+        raise RuntimeError("Unknown or inaccessible wallet id. Use get_wallets to list the accessible wallets.")
+    txs, tags, subs = [], [], []
+    for w in wallets:
+        wid = w["id"]
+        w_tags = await _backend_request(ctx, method="GET", path=f"/api/tags/{wid}")
+        w_tags = w_tags if isinstance(w_tags, list) else []
+        investments = investment_tag_names(w_tags)
+        for tx in await _backend_request(ctx, method="GET", path=f"/api/transactions/{wid}"):
+            txs.append({**tx, "_wallet": w.get("name"), "_wallet_id": wid, "_investment": is_investment_tx(tx, investments)})
+        tags += w_tags
+        if subscriptions:
+            w_subs = await _backend_request(ctx, method="GET", path=f"/api/subscription/{wid}")
+            for sub in w_subs if isinstance(w_subs, list) else []:
+                tag = sub.get("tag")
+                subs.append({**sub, "tag": tag.get("name") if isinstance(tag, dict) else tag, "_wallet": w.get("name")})
+    return {"wallets": wallets, "txs": txs, "tags": tags, "subs": subs}
+
+
+def _window(date_from, date_until, exclude_partial_period=True, default_months=12) -> dict:
+    from datetime import date
+    start, end, dropped = core.resolve_range(date_from, date_until, today=date.today(),
+                                             default_months=default_months,
+                                             exclude_partial_period=exclude_partial_period)
+    return {"start": start, "end": end, "meta": {"dateFrom": str(start), "dateUntil": str(end),
+                                                 "currentMonthExcluded": dropped}}
+
+
+def _out(meta: dict, data) -> str:
+    return json.dumps({"window": meta, "result": data}, indent=2, default=str)
+
+
+@mcp.tool()
+async def get_monthly_averages(
+        ctx: Context[ServerSession, AppContext],
+        wallet_ids: WalletIds = None,
+        date_from: DateFrom = None,
+        date_until: DateUntil = None,
+        exclude_partial_period: ExcludePartial = True,
+) -> str:
+    """
+    Monthly income, spending, net and invested-net: mean, median, min, max, stdev over every
+    month of the window (empty months count as 0). Default window: last 12 whole months.
+    Use it to size an emergency fund in "months of spending". Investments are excluded from
+    income/spending and reported as investedNet.
+    """
+    data = await _load(ctx, wallet_ids)
+    w = _window(date_from, date_until, exclude_partial_period)
+    return _out(w["meta"], averages.monthly_averages(data["txs"], w["start"], w["end"]))
+
+
+@mcp.tool()
+async def get_tag_stats(
+        tags: TagNames,
+        ctx: Context[ServerSession, AppContext],
+        wallet_ids: WalletIds = None,
+        date_from: DateFrom = None,
+        date_until: DateUntil = None,
+        type: Annotated[Literal["INCOME", "EXPENSE"], Field(description="Transaction type to analyse.")] = "EXPENSE",
+        exclude_partial_period: ExcludePartial = True,
+) -> str:
+    """
+    Stats for one or more tags (with subtags): total, count, average per transaction,
+    monthly mean/median/min/max, share of all spending (or income) and the monthly series.
+    """
+    data = await _load(ctx, wallet_ids)
+    w = _window(date_from, date_until, exclude_partial_period)
+    names = core.subtree(data["tags"], tags)
+    return _out(w["meta"], averages.tag_stats(data["txs"], names, w["start"], w["end"], tx_type=type))
+
+
+@mcp.tool()
+async def get_tag_averages_table(
+        ctx: Context[ServerSession, AppContext],
+        wallet_ids: WalletIds = None,
+        date_from: DateFrom = None,
+        date_until: DateUntil = None,
+        type: Annotated[Literal["INCOME", "EXPENSE"], Field(description="Transaction type to analyse.")] = "EXPENSE",
+        recent_months: Annotated[int, Field(description="Months used for the recent average / trend.", ge=1, le=12)] = 3,
+        exclude_partial_period: ExcludePartial = True,
+) -> str:
+    """
+    Tag x month table for every tag: total, monthly average, recent average and trend %
+    (recent vs whole window). The base view of where the money goes.
+    """
+    data = await _load(ctx, wallet_ids)
+    w = _window(date_from, date_until, exclude_partial_period)
+    return _out(w["meta"], averages.tag_averages_table(data["txs"], w["start"], w["end"], tx_type=type,
+                                                       recent_months=recent_months))
+
+
+@mcp.tool()
+async def get_savings_rate(
+        ctx: Context[ServerSession, AppContext],
+        wallet_ids: WalletIds = None,
+        date_from: DateFrom = None,
+        date_until: DateUntil = None,
+        exclude_partial_period: ExcludePartial = True,
+) -> str:
+    """
+    Monthly savings rate (kept / income), investing rate (invested net / income) and
+    liquidity left, plus their averages over the window.
+    """
+    data = await _load(ctx, wallet_ids)
+    w = _window(date_from, date_until, exclude_partial_period)
+    return _out(w["meta"], averages.savings_rate(data["txs"], w["start"], w["end"]))
+
+
+@mcp.tool()
+async def compare_periods(
+        period_a_from: Annotated[str, Field(description="Period A start YYYY-MM-DD.")],
+        period_a_until: Annotated[str, Field(description="Period A end YYYY-MM-DD.")],
+        period_b_from: Annotated[str, Field(description="Period B start YYYY-MM-DD.")],
+        period_b_until: Annotated[str, Field(description="Period B end YYYY-MM-DD.")],
+        ctx: Context[ServerSession, AppContext],
+        wallet_ids: WalletIds = None,
+        type: Annotated[Literal["INCOME", "EXPENSE"], Field(description="Transaction type to compare.")] = "EXPENSE",
+) -> str:
+    """Compare two periods tag by tag: amount in A, in B, delta and delta % (B vs A)."""
+    from datetime import date
+    data = await _load(ctx, wallet_ids)
+    d = date.fromisoformat
+    return json.dumps(averages.compare_periods(data["txs"], d(period_a_from), d(period_a_until),
+                                               d(period_b_from), d(period_b_until), tx_type=type),
+                      indent=2, default=str)
+
+
+@mcp.tool()
+async def get_fixed_vs_variable(
+        ctx: Context[ServerSession, AppContext],
+        wallet_ids: WalletIds = None,
+        date_from: DateFrom = None,
+        date_until: DateUntil = None,
+        fixed_tags: Annotated[list[str] | None, Field(description="Extra tags (with subtags) to treat as fixed costs, e.g. ['Rent', 'Insurance']. Subscription-generated transactions are always fixed.")] = None,
+        exclude_partial_period: ExcludePartial = True,
+) -> str:
+    """
+    Split spending into fixed (subscriptions + fixed_tags) and variable, as monthly stats.
+    Fixed costs are the floor of an emergency fund.
+    """
+    data = await _load(ctx, wallet_ids)
+    w = _window(date_from, date_until, exclude_partial_period)
+    fixed = core.subtree(data["tags"], fixed_tags) if fixed_tags else None
+    return _out(w["meta"], cashflow.fixed_vs_variable(data["txs"], w["start"], w["end"], fixed_tags=fixed))
+
+
+@mcp.tool()
+async def get_irregular_expenses(
+        ctx: Context[ServerSession, AppContext],
+        wallet_ids: WalletIds = None,
+        date_from: DateFrom = None,
+        date_until: DateUntil = None,
+        threshold: Annotated[float | None, Field(description="Also include any non-recurring expense at or above this amount.", gt=0)] = None,
+        exclude_partial_period: ExcludePartial = True,
+) -> str:
+    """
+    Predictable but non-monthly expenses (sporadic tags, or above `threshold`) not covered by
+    subscriptions, with annualized cost and the monthly amount to set aside for them.
+    Default window: last 24 whole months, so yearly costs show up.
+    """
+    data = await _load(ctx, wallet_ids)
+    w = _window(date_from, date_until, exclude_partial_period, default_months=24)
+    return _out(w["meta"], cashflow.irregular_expenses(data["txs"], w["start"], w["end"], threshold=threshold))
+
+
+@mcp.tool()
+async def get_cashflow_projection(
+        ctx: Context[ServerSession, AppContext],
+        wallet_ids: WalletIds = None,
+        months: Annotated[int, Field(description="Months to project from today.", ge=1, le=24)] = 6,
+        include_irregular: Annotated[bool, Field(description="Add the monthly accrual of irregular expenses (last 24 months) as expected spending.")] = True,
+) -> str:
+    """Calendar of upcoming subscription income/expenses for the next months, with monthly totals."""
+    from datetime import date
+    data = await _load(ctx, wallet_ids, subscriptions=True)
+    extra = 0.0
+    if include_irregular:
+        w = _window(None, None, True, default_months=24)
+        extra = cashflow.irregular_expenses(data["txs"], w["start"], w["end"])["totalMonthlyAccrual"]
+    return json.dumps(cashflow.cashflow_projection(data["subs"], date.today(), months=months,
+                                                   extra_monthly_expense=extra), indent=2, default=str)
+
+
+@mcp.tool()
+async def get_investment_summary(
+        ctx: Context[ServerSession, AppContext],
+        wallet_ids: WalletIds = None,
+        date_from: DateFrom = None,
+        date_until: DateUntil = None,
+        exclude_partial_period: ExcludePartial = True,
+) -> str:
+    """
+    Money put into / taken out of investment tags: by tag, by month, and PAC regularity
+    (months with a contribution, missed months, average contribution). No market values.
+    """
+    data = await _load(ctx, wallet_ids)
+    w = _window(date_from, date_until, exclude_partial_period)
+    return _out(w["meta"], cashflow.investment_summary(data["txs"], w["start"], w["end"]))
+
+
+@mcp.tool()
+async def get_balance(
+        ctx: Context[ServerSession, AppContext],
+        wallet_ids: WalletIds = None,
+        at_date: Annotated[str | None, Field(description="Balance at the end of this day, YYYY-MM-DD. Defaults to today.")] = None,
+) -> str:
+    """Balance of each wallet (sum of every transaction, investments included) and the total."""
+    from datetime import date
+    data = await _load(ctx, wallet_ids)
+    until = date.fromisoformat(at_date) if at_date else date.today()
+    per_wallet = {w["id"]: 0.0 for w in data["wallets"]}
+    for tx in core.filter_txs(data["txs"], end=until):
+        sign = 1 if tx.get("type") == "INCOME" else -1
+        per_wallet[tx["_wallet_id"]] += sign * core.amount(tx)
+    wallets = [{"wallet": w.get("name"), "currency": w.get("currency"), "balance": core.r2(per_wallet[w["id"]])}
+               for w in data["wallets"]]
+    return json.dumps({"atDate": str(until), "wallets": wallets,
+                       "total": core.r2(sum(per_wallet.values()))}, indent=2, default=str)
+
+
+@mcp.tool()
+async def get_budgets(
+        wallet_id: Annotated[str, Field(description="UUID of the target wallet.")],
+        ctx: Context[ServerSession, AppContext],
+) -> str:
+    """
+    Budgets of a wallet with the current period status: limit, spent, remaining, % used,
+    status (OK / WARNING / EXCEEDED, or GOAL_REACHED for goals on investment tags).
+    """
+    raw = await _backend_request(ctx, method="GET", path=f"/api/budgets/{wallet_id}")
+    keys = {"id", "name", "tagName", "limitAmount", "periodType", "periodStart", "periodEnd", "spent",
+            "effectiveLimit", "remaining", "percentUsed", "status", "active", "goal", "rollover"}
+    budgets = [{k: b[k] for k in keys if k in b} for b in raw] if isinstance(raw, list) else raw
+    return json.dumps(budgets, indent=2, default=str)
+
+
+@mcp.tool()
+async def search_transactions(
+        ctx: Context[ServerSession, AppContext],
+        wallet_ids: WalletIds = None,
+        text: Annotated[str | None, Field(description="Case-insensitive text to find in name or notes.")] = None,
+        min_amount: Annotated[float | None, Field(description="Minimum amount (inclusive).")] = None,
+        max_amount: Annotated[float | None, Field(description="Maximum amount (inclusive).")] = None,
+        type: Annotated[Literal["INCOME", "EXPENSE"] | None, Field(description="Transaction type.")] = None,
+        tags: Annotated[list[str] | None, Field(description="Tag names; subtags included.")] = None,
+        date_from: DateFrom = None,
+        date_until: DateUntil = None,
+        limit: Annotated[int, Field(description="Max items returned (count and sum cover all matches).", ge=1, le=500)] = 100,
+) -> str:
+    """Search transactions across wallets by text, amount range, type, tags and dates."""
+    from datetime import date
+    data = await _load(ctx, wallet_ids)
+    d = lambda v: date.fromisoformat(v) if v else None  # noqa: E731
+    names = core.subtree(data["tags"], tags) if tags else None
+    return json.dumps(quality.search_transactions(data["txs"], start=d(date_from), end=d(date_until), text=text,
+                                                  min_amount=min_amount, max_amount=max_amount, tx_type=type,
+                                                  tags=names, limit=limit), indent=2, default=str)
+
+
+@mcp.tool()
+async def get_uncategorized_transactions(
+        ctx: Context[ServerSession, AppContext],
+        wallet_ids: WalletIds = None,
+) -> str:
+    """Bank imports still 'To categorise', untagged or flagged for review. Many of them make per-tag stats unreliable."""
+    data = await _load(ctx, wallet_ids)
+    return json.dumps(quality.uncategorized_transactions(data["txs"]), indent=2, default=str)
+
+
+@mcp.tool()
+async def get_top_payees(
+        ctx: Context[ServerSession, AppContext],
+        wallet_ids: WalletIds = None,
+        date_from: DateFrom = None,
+        date_until: DateUntil = None,
+        type: Annotated[Literal["INCOME", "EXPENSE"], Field(description="Transaction type.")] = "EXPENSE",
+        limit: Annotated[int, Field(description="How many payees to return.", ge=1, le=100)] = 20,
+        exclude_partial_period: ExcludePartial = False,
+) -> str:
+    """Transactions grouped by name/payee: total, count, average, months seen. Finds forgotten recurring costs."""
+    data = await _load(ctx, wallet_ids)
+    w = _window(date_from, date_until, exclude_partial_period)
+    return _out(w["meta"], quality.top_payees(data["txs"], w["start"], w["end"], tx_type=type, limit=limit))
+
+
+@mcp.tool()
+async def get_data_coverage(
+        ctx: Context[ServerSession, AppContext],
+        wallet_ids: WalletIds = None,
+) -> str:
+    """
+    Per wallet: first/last transaction, months without data, % uncategorized, items to review.
+    Check this before trusting any average.
+    """
+    from datetime import date
+    data = await _load(ctx, wallet_ids)
+    return json.dumps(quality.data_coverage(data["txs"], date.today()), indent=2, default=str)
 
 
 # ──────────────────────────────────────────────────────────────────────
