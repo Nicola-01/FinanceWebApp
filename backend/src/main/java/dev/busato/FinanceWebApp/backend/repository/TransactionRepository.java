@@ -57,7 +57,8 @@ public interface TransactionRepository extends JpaRepository<Transaction, UUID> 
       FROM Transaction t
       WHERE t.wallet.id IN (
         SELECT wa.wallet.id FROM WalletAccess wa
-        WHERE wa.user.id = :userId AND wa.role = :role AND wa.status = :status)
+        WHERE wa.user.id = :userId AND wa.role = :role AND wa.status = :status
+          AND wa.wallet.name NOT IN ('Demo Wallet', 'Portafoglio Demo'))
       """)
   List<ActivityRow> findActivityRowsInWalletsOwnedBy(
       @Param("userId") UUID userId,

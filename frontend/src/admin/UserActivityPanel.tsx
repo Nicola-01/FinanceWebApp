@@ -153,7 +153,12 @@ const ActivityContent: React.FC<{ userId: string }> = ({ userId }) => {
             <StatTile
               label="Transactions"
               value={String(data.totalTransactions)}
-              sub={`in ${data.walletsOwned} ${data.walletsOwned === 1 ? "wallet" : "wallets"} owned`}
+              sub={
+                <>
+                  in <strong>{data.walletsOwned}</strong>{" "}
+                  {data.walletsOwned === 1 ? "wallet" : "wallets"} owned
+                </>
+              }
             />
           </div>
 
