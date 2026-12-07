@@ -66,7 +66,7 @@ export default defineConfig(({ mode }) => {
         },
       },
       VitePWA({
-        registerType: "prompt",
+        registerType: "autoUpdate",
         includeAssets: ["favicon.ico", "apple-touch-icon-180x180.png"],
         manifest: {
           name: "Finance Web App",

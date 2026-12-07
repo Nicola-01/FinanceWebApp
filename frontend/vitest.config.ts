@@ -7,11 +7,6 @@ export default defineConfig({
   resolve: {
     alias: {
       "@": path.resolve(__dirname, "src"),
-      // vite-plugin-pwa isn't loaded in tests; tests vi.mock this module.
-      "virtual:pwa-register/react": path.resolve(
-        __dirname,
-        "src/test/pwaRegisterStub.ts",
-      ),
     },
   },
   test: {

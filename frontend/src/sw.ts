@@ -15,10 +15,11 @@ declare let self: ServiceWorkerGlobalScope & {
 cleanupOutdatedCaches();
 precacheAndRoute(self.__WB_MANIFEST);
 
-// vite-plugin-pwa "prompt" flow: the page asks us to activate the new version.
-self.addEventListener("message", (event) => {
-  if (event.data && event.data.type === "SKIP_WAITING") self.skipWaiting();
-});
+// "autoUpdate": activate a new version at once; the page reloads on controllerchange.
+self.skipWaiting();
+self.addEventListener("activate", (event) =>
+  event.waitUntil(self.clients.claim()),
+);
 
 // Runtime config (/config.js): network-first-ish with cache fallback for offline.
 registerRoute(

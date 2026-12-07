@@ -16,7 +16,6 @@ import { initSync } from "./sync/replay";
 import { ThemeProvider } from "./utils/ThemeProvider.tsx";
 import { getUserAuth } from "./utils/authHelper.ts";
 import { PWAProvider } from "./utils/PWAProvider.tsx";
-import { PWAPrompt } from "./components/ui/PWAPrompt.tsx";
 import { usePushMessages } from "./push/usePushMessages.ts";
 import BankCallback from "./auth/BankCallback.tsx";
 import AuthLayout from "./auth/AuthLayout.tsx";
@@ -61,7 +60,6 @@ const App: React.FC = () => {
   return (
     <ThemeProvider>
       <PWAProvider>
-        <PWAPrompt />
         <PushMessagesBridge />
         <ToastHost />
         <DeleteModalProvider deleteModalRef={deleteModalRef}>

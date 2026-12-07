@@ -6,12 +6,14 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 
+import dev.busato.FinanceWebApp.backend.model.Subscription;
 import dev.busato.FinanceWebApp.backend.model.Tag;
 import dev.busato.FinanceWebApp.backend.model.Transaction;
 import dev.busato.FinanceWebApp.backend.model.User;
 import dev.busato.FinanceWebApp.backend.model.Wallet;
 import dev.busato.FinanceWebApp.backend.model.WalletAccess;
 import dev.busato.FinanceWebApp.backend.report.ReportService;
+import dev.busato.FinanceWebApp.backend.repository.SubscriptionRepository;
 import dev.busato.FinanceWebApp.backend.repository.TagRepository;
 import dev.busato.FinanceWebApp.backend.repository.TransactionRepository;
 import dev.busato.FinanceWebApp.backend.repository.UserRepository;
@@ -47,6 +49,7 @@ class ReportServiceIntegrationTest {
   @Autowired WalletAccessRepository walletAccessRepository;
   @Autowired TagRepository tagRepository;
   @Autowired TransactionRepository transactionRepository;
+  @Autowired SubscriptionRepository subscriptionRepository;
 
   private final YearMonth period = YearMonth.of(2026, 10);
   private User user;
@@ -86,11 +89,42 @@ class ReportServiceIntegrationTest {
             .tag(food)
             .transactionDate(period.atDay(10))
             .build());
+
+    // Subscription-generated expense: the lazy Transaction.subscription proxy is read by the
+    // insights' recurring-payees section (regression: Dec 2026 run "sent 0, failed 6").
+    Subscription netflix =
+        subscriptionRepository.save(
+            Subscription.builder()
+                .wallet(wallet)
+                .name("Netflix")
+                .amount(new BigDecimal("12.99"))
+                .originalAmount(new BigDecimal("12.99"))
+                .type(Subscription.Type.EXPENSE)
+                .status(Subscription.Status.ACTIVE)
+                .startDate(period.atDay(1))
+                .nextExecutionDate(period.plusMonths(1).atDay(5))
+                .frequencyType(Subscription.Frequency.MONTHLY)
+                .duration(Subscription.Duration.FOREVER)
+                .build());
+    transactionRepository.save(
+        Transaction.builder()
+            .wallet(wallet)
+            .name("Netflix")
+            .amount(new BigDecimal("12.99"))
+            .originalAmount(new BigDecimal("12.99"))
+            .type(Transaction.Type.EXPENSE)
+            .subscription(netflix)
+            .transactionDate(period.atDay(5))
+            .build());
   }
 
   @AfterEach
   void tearDown() {
     transactionRepository.deleteAll(transactionRepository.getAllByWalletId(wallet.getId()));
+    subscriptionRepository.deleteAll(
+        subscriptionRepository.findAll().stream()
+            .filter(s -> s.getWallet().getId().equals(wallet.getId()))
+            .toList());
     tagRepository.deleteAll(
         tagRepository.findAll().stream()
             .filter(t -> t.getWallet().getId().equals(wallet.getId()))
@@ -104,7 +138,7 @@ class ReportServiceIntegrationTest {
   void monthlyReportIsSentOutsideATransaction() throws Exception {
     String result = reportService.sendMonthlyReports(period);
 
-    assertThat(result).contains("failed 0");
+    assertThat(result).contains("sent 1").contains("failed 0");
     verify(sendEmailService)
         .sendReportEmail(eq("report-it@example.com"), anyString(), anyString(), anyString(), any());
   }
