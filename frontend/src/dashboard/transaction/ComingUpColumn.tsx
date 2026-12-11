@@ -3,16 +3,19 @@ import { CategoryIcon } from "../../components/ui/CategoryIcon.tsx";
 import { formatAmount } from "../../utils/format.ts";
 import { CURRENCY_META } from "../../utils/currencies/meta.ts";
 import type { CurrencyCode } from "../../utils/currencies/meta.ts";
+import type { Subscription } from "../../types/domain";
 import { COMING_UP_DAYS, type ComingUpItem } from "./comingUp.ts";
 
 interface ComingUpColumnProps {
   items: ComingUpItem[];
   currency: CurrencyCode;
+  onSelect: (sub: Subscription) => void;
 }
 
 export const ComingUpColumn: React.FC<ComingUpColumnProps> = ({
   items,
   currency,
+  onSelect,
 }) => {
   const symbol = CURRENCY_META[currency]?.symbol;
   return (
@@ -32,7 +35,16 @@ export const ComingUpColumn: React.FC<ComingUpColumnProps> = ({
           {items.map(({ sub, label, soon }) => (
             <li
               key={sub.id}
-              className="grid grid-cols-[32px_minmax(0,1fr)_auto] items-center gap-3 border-b border-app-border py-2.5 last:border-0"
+              role="button"
+              tabIndex={0}
+              onClick={() => onSelect(sub)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  onSelect(sub);
+                }
+              }}
+              className="grid cursor-pointer grid-cols-[32px_minmax(0,1fr)_auto] items-center gap-3 border-b border-app-border py-2.5 last:border-0 hover:bg-app-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-app-text"
             >
               <CategoryIcon
                 icon={sub.tag.icon}

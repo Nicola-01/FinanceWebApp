@@ -1,15 +1,24 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { forwardRef, useImperativeHandle } from "react";
 import type { Subscription, Transaction } from "../../../types/domain";
 import { setUiVersion } from "../../../utils/uiVersion";
 
 const ctx = vi.hoisted(() => ({ value: {} as Record<string, unknown> }));
+const openModal = vi.hoisted(() => vi.fn());
 
 vi.mock("../../../dashboard/wallet/WalletContext.tsx", () => ({
   useWalletContext: () => ctx.value,
 }));
 vi.mock("../../../dashboard/transaction/TransactionsTable.tsx", () => ({
   TransactionsTable: () => <div>table</div>,
+}));
+
+vi.mock("../../../modals/subscription/SubscriptionModal.tsx", () => ({
+  SubscriptionModal: forwardRef((_props, ref) => {
+    useImperativeHandle(ref, () => ({ openModal }));
+    return null;
+  }),
 }));
 
 import { TransactionsTab } from "../../../dashboard/transaction/TransactionsTab";
@@ -62,5 +71,11 @@ describe("TransactionsTab coming-up column", () => {
     setUiVersion("v1");
     setup(false);
     expect(screen.queryByText("Coming up")).toBeNull();
+  });
+
+  it("opens the subscription modal from a coming-up row", () => {
+    setup(false);
+    fireEvent.click(screen.getByRole("button", { name: /Netflix/ }));
+    expect(openModal).toHaveBeenCalledWith(dueSoon);
   });
 });

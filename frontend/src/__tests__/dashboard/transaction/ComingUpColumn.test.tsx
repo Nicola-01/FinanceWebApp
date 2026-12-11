@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { ComingUpColumn } from "../../../dashboard/transaction/ComingUpColumn";
 import type { ComingUpItem } from "../../../dashboard/transaction/comingUp";
 import type { Subscription } from "../../../types/domain";
@@ -26,7 +26,7 @@ const item = (
 
 describe("ComingUpColumn", () => {
   it("shows the empty line when nothing is due", () => {
-    render(<ComingUpColumn items={[]} currency="EUR" />);
+    render(<ComingUpColumn items={[]} currency="EUR" onSelect={vi.fn()} />);
     expect(
       screen.getByText("Nothing due in the next 31 days"),
     ).toBeInTheDocument();
@@ -40,6 +40,7 @@ describe("ComingUpColumn", () => {
           item("b", { type: "INCOME", amount: 1750 }, 15, "in 15 days"),
         ]}
         currency="EUR"
+        onSelect={vi.fn()}
       />,
     );
     expect(screen.getByText("Coming up")).toBeInTheDocument();
@@ -55,11 +56,23 @@ describe("ComingUpColumn", () => {
       <ComingUpColumn
         items={[item("r", { amount: 0, amountPending: true }, 5, "in 5 days")]}
         currency="EUR"
+        onSelect={vi.fn()}
       />,
     );
     const reminder = screen.getByText("Reminder");
     expect(reminder).toHaveClass("text-app-muted");
     expect(reminder).not.toHaveClass("text-app-income");
     expect(screen.queryByText(/0,00/)).not.toBeInTheDocument();
+  });
+
+  it("opens the subscription on click and Enter", () => {
+    const onSelect = vi.fn();
+    const a = item("a", {}, 2, "in 2 days");
+    render(<ComingUpColumn items={[a]} currency="EUR" onSelect={onSelect} />);
+    const row = screen.getByRole("button", { name: /Sub a/ });
+    fireEvent.click(row);
+    fireEvent.keyDown(row, { key: "Enter" });
+    expect(onSelect).toHaveBeenCalledTimes(2);
+    expect(onSelect).toHaveBeenCalledWith(a.sub);
   });
 });
