@@ -21,4 +21,6 @@ public interface BudgetRepository extends JpaRepository<Budget, UUID> {
 
   /** Used by {@code TagService#deleteTag} to block deleting a tag a budget still references. */
   boolean existsByTag(Tag tag);
+
+  void deleteAllByWalletId(UUID walletId);
 }

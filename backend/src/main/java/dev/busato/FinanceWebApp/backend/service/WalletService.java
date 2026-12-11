@@ -12,6 +12,8 @@ import dev.busato.FinanceWebApp.backend.mappers.WalletMapper;
 import dev.busato.FinanceWebApp.backend.model.*;
 import dev.busato.FinanceWebApp.backend.repository.BankConnectionRepository;
 import dev.busato.FinanceWebApp.backend.repository.BankRuleRepository;
+import dev.busato.FinanceWebApp.backend.repository.BudgetAlertLogRepository;
+import dev.busato.FinanceWebApp.backend.repository.BudgetRepository;
 import dev.busato.FinanceWebApp.backend.repository.SubscriptionRepository;
 import dev.busato.FinanceWebApp.backend.repository.TagRepository;
 import dev.busato.FinanceWebApp.backend.repository.UserRepository;
@@ -46,6 +48,8 @@ public class WalletService {
   private final TagMapper tagMapper;
   private final SubscriptionRepository subscriptionRepository;
   private final BankRuleRepository bankRuleRepository;
+  private final BudgetRepository budgetRepository;
+  private final BudgetAlertLogRepository budgetAlertLogRepository;
   private final BankConnectionRepository bankConnectionRepository;
 
   @Transactional
@@ -133,6 +137,9 @@ public class WalletService {
       subscriptionRepository.deleteAllByWalletId(walletId);
       // Rules reference the wallet's tags; subscriptions (deleted above) reference rules.
       bankRuleRepository.deleteAllByWalletId(walletId);
+      // Budgets (and their alert logs) reference the wallet and its tags; not in its cascade.
+      budgetAlertLogRepository.deleteAllByBudgetWalletId(walletId);
+      budgetRepository.deleteAllByWalletId(walletId);
       bankConnectionRepository.deleteAll(bankConnectionRepository.findByWalletId(walletId));
       walletRepository.delete(userAccess.getWallet());
     } else userAccess.setStatus(WalletAccess.InvitationStatus.LEFT);

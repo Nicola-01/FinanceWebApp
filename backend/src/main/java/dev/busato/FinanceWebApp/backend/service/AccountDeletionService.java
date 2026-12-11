@@ -5,7 +5,10 @@ import dev.busato.FinanceWebApp.backend.model.Wallet;
 import dev.busato.FinanceWebApp.backend.model.WalletAccess;
 import dev.busato.FinanceWebApp.backend.repository.BankConnectionRepository;
 import dev.busato.FinanceWebApp.backend.repository.BankRuleRepository;
+import dev.busato.FinanceWebApp.backend.repository.BudgetAlertLogRepository;
+import dev.busato.FinanceWebApp.backend.repository.BudgetRepository;
 import dev.busato.FinanceWebApp.backend.repository.EmailChangeRequestRepository;
+import dev.busato.FinanceWebApp.backend.repository.NotificationRepository;
 import dev.busato.FinanceWebApp.backend.repository.PersonalAccessTokenRepository;
 import dev.busato.FinanceWebApp.backend.repository.PushSubscriptionRepository;
 import dev.busato.FinanceWebApp.backend.repository.SubscriptionRepository;
@@ -36,10 +39,13 @@ public class AccountDeletionService {
   private final WalletAccessRepository walletAccessRepository;
   private final SubscriptionRepository subscriptionRepository;
   private final BankRuleRepository bankRuleRepository;
+  private final BudgetRepository budgetRepository;
+  private final BudgetAlertLogRepository budgetAlertLogRepository;
   private final BankConnectionRepository bankConnectionRepository;
   private final PersonalAccessTokenRepository patRepository;
   private final EmailChangeRequestRepository emailChangeRepository;
   private final PushSubscriptionRepository pushSubscriptionRepository;
+  private final NotificationRepository notificationRepository;
 
   /**
    * Strict, deterministic order used to pick the heir of a shared wallet:
@@ -115,6 +121,7 @@ public class AccountDeletionService {
     bankConnectionRepository.deleteAll(bankConnectionRepository.findByCreatedById(userId));
     patRepository.deleteAllByUserId(userId);
     pushSubscriptionRepository.deleteAllByUserId(userId);
+    notificationRepository.deleteAllByUserId(userId);
     emailChangeRepository.deleteByUserId(userId);
     walletAccessRepository.deleteAllByUserId(userId);
     userRepository.delete(user);
@@ -146,6 +153,9 @@ public class AccountDeletionService {
       subscriptionRepository.deleteAllByWalletId(wallet.getId());
       // Rules reference the wallet's tags; subscriptions (deleted above) reference rules.
       bankRuleRepository.deleteAllByWalletId(wallet.getId());
+      // Budgets (and their alert logs) reference the wallet and its tags; not in its cascade.
+      budgetAlertLogRepository.deleteAllByBudgetWalletId(wallet.getId());
+      budgetRepository.deleteAllByWalletId(wallet.getId());
       bankConnectionRepository.deleteAll(bankConnectionRepository.findByWalletId(wallet.getId()));
       walletRepository.delete(wallet);
     }

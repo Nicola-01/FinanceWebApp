@@ -10,4 +10,6 @@ public interface BudgetAlertLogRepository extends JpaRepository<BudgetAlertLog, 
   boolean existsByBudgetIdAndPeriodKeyAndThreshold(UUID budgetId, String periodKey, int threshold);
 
   void deleteAllByBudgetId(UUID budgetId);
+
+  void deleteAllByBudgetWalletId(UUID walletId);
 }
