@@ -14,7 +14,10 @@ import dev.busato.FinanceWebApp.backend.model.Wallet;
 import dev.busato.FinanceWebApp.backend.model.WalletAccess;
 import dev.busato.FinanceWebApp.backend.repository.BankConnectionRepository;
 import dev.busato.FinanceWebApp.backend.repository.BankRuleRepository;
+import dev.busato.FinanceWebApp.backend.repository.BudgetAlertLogRepository;
+import dev.busato.FinanceWebApp.backend.repository.BudgetRepository;
 import dev.busato.FinanceWebApp.backend.repository.EmailChangeRequestRepository;
+import dev.busato.FinanceWebApp.backend.repository.NotificationRepository;
 import dev.busato.FinanceWebApp.backend.repository.PersonalAccessTokenRepository;
 import dev.busato.FinanceWebApp.backend.repository.PushSubscriptionRepository;
 import dev.busato.FinanceWebApp.backend.repository.SubscriptionRepository;
@@ -46,6 +49,9 @@ class AccountDeletionServiceTest {
   @Mock private PersonalAccessTokenRepository patRepository;
   @Mock private EmailChangeRequestRepository emailChangeRepository;
   @Mock private PushSubscriptionRepository pushSubscriptionRepository;
+  @Mock private NotificationRepository notificationRepository;
+  @Mock private BudgetRepository budgetRepository;
+  @Mock private BudgetAlertLogRepository budgetAlertLogRepository;
 
   @InjectMocks private AccountDeletionService accountDeletionService;
 
@@ -115,6 +121,8 @@ class AccountDeletionServiceTest {
     verify(bankConnectionRepository).findByCreatedById(meId);
     verify(patRepository).deleteAllByUserId(meId);
     verify(pushSubscriptionRepository).deleteAllByUserId(meId);
+    // Notifications FK the user row: leaving them made the admin delete 500.
+    verify(notificationRepository).deleteAllByUserId(meId);
     verify(emailChangeRepository).deleteByUserId(meId);
     verify(walletAccessRepository).deleteAllByUserId(meId);
     verify(userRepository).delete(me);
@@ -239,6 +247,8 @@ class AccountDeletionServiceTest {
 
     verify(subscriptionRepository).deleteAllByWalletId(w.getId());
     verify(bankRuleRepository).deleteAllByWalletId(w.getId());
+    verify(budgetAlertLogRepository).deleteAllByBudgetWalletId(w.getId());
+    verify(budgetRepository).deleteAllByWalletId(w.getId());
     verify(bankConnectionRepository, org.mockito.Mockito.times(2)).deleteAll(anyList());
     verify(walletRepository).delete(w);
     verify(walletAccessRepository, never()).save(any());

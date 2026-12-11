@@ -20,6 +20,8 @@ import dev.busato.FinanceWebApp.backend.model.Wallet;
 import dev.busato.FinanceWebApp.backend.model.WalletAccess;
 import dev.busato.FinanceWebApp.backend.repository.BankConnectionRepository;
 import dev.busato.FinanceWebApp.backend.repository.BankRuleRepository;
+import dev.busato.FinanceWebApp.backend.repository.BudgetAlertLogRepository;
+import dev.busato.FinanceWebApp.backend.repository.BudgetRepository;
 import dev.busato.FinanceWebApp.backend.repository.SubscriptionRepository;
 import dev.busato.FinanceWebApp.backend.repository.TagRepository;
 import dev.busato.FinanceWebApp.backend.repository.UserRepository;
@@ -55,6 +57,8 @@ class WalletServiceTest {
   @Mock private SubscriptionRepository subscriptionRepository;
   @Mock private BankConnectionRepository bankConnectionRepository;
   @Mock private BankRuleRepository bankRuleRepository;
+  @Mock private BudgetRepository budgetRepository;
+  @Mock private BudgetAlertLogRepository budgetAlertLogRepository;
 
   @InjectMocks private WalletService walletService;
 
@@ -233,10 +237,18 @@ class WalletServiceTest {
     // tags makes the cascade blow up (regression guard for the wallet-deletion 500).
     InOrder inOrder =
         inOrder(
-            subscriptionRepository, bankRuleRepository, bankConnectionRepository, walletRepository);
+            subscriptionRepository,
+            bankRuleRepository,
+            budgetAlertLogRepository,
+            budgetRepository,
+            bankConnectionRepository,
+            walletRepository);
     inOrder.verify(subscriptionRepository).deleteAllByWalletId(walletId);
     // Rules reference the wallet's tags and are referenced by subscriptions.
     inOrder.verify(bankRuleRepository).deleteAllByWalletId(walletId);
+    // Budgets reference the wallet and its tags; alert logs reference budgets.
+    inOrder.verify(budgetAlertLogRepository).deleteAllByBudgetWalletId(walletId);
+    inOrder.verify(budgetRepository).deleteAllByWalletId(walletId);
     inOrder.verify(bankConnectionRepository).deleteAll(anyList());
     inOrder.verify(walletRepository).delete(wallet);
   }

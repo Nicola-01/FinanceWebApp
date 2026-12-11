@@ -1,10 +1,14 @@
-import React from "react";
+import React, { useRef } from "react";
 import { TransactionsTable } from "./TransactionsTable.tsx";
 import { ComingUpColumn } from "./ComingUpColumn.tsx";
 import { getComingUp } from "./comingUp.ts";
 import { useWalletContext } from "../wallet/WalletContext.tsx";
 import { useUiVersion } from "../../hooks/useUiVersion.ts"; // ui-v2-switch
 import type { CurrencyCode } from "../../utils/currencies/meta.ts";
+import {
+  SubscriptionModal,
+  type SubscriptionModalHandle,
+} from "../../modals/subscription/SubscriptionModal.tsx";
 
 export const TransactionsTab: React.FC = () => {
   const [ui] = useUiVersion(); // ui-v2-switch
@@ -20,6 +24,7 @@ export const TransactionsTab: React.FC = () => {
     subscriptions,
   } = useWalletContext();
   const onRefresh = () => fetchData();
+  const subscriptionModalRef = useRef<SubscriptionModalHandle>(null);
 
   const table = (
     <TransactionsTable
@@ -46,6 +51,7 @@ export const TransactionsTab: React.FC = () => {
               <ComingUpColumn
                 items={getComingUp(subscriptions)}
                 currency={wallet.currency as CurrencyCode}
+                onSelect={(sub) => subscriptionModalRef.current?.openModal(sub)}
               />
             </div>
           </div>
@@ -53,6 +59,15 @@ export const TransactionsTab: React.FC = () => {
           <div className="flex-1 flex flex-col">{table}</div>
         )}
       </div>
+      {showComingUp && (
+        <SubscriptionModal
+          ref={subscriptionModalRef}
+          wallet={wallet}
+          tags={tags}
+          baseCurrency={wallet.currency as CurrencyCode}
+          onSuccess={onRefresh}
+        />
+      )}
     </div>
   );
 };
