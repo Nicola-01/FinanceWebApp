@@ -1781,4 +1781,20 @@ class SubscriptionServiceTest {
     assertEquals(LocalDate.of(2024, 2, 8), tx.getTransactionDate());
     assertEquals(LocalDate.of(2024, 3, 8), sub.getNextExecutionDate());
   }
+
+  @Test
+  void runScheduledOccurrence_earlyRunAdvancesSchedule() {
+    // Bank sync runs a future occurrence early (today is 2024-02-15): a second run must not repeat
+    // the same date.
+    Subscription sub = bankDrivenSub();
+    sub.setBankDriven(false);
+    sub.setNextExecutionDate(LocalDate.of(2024, 2, 17));
+
+    Transaction first = subscriptionService.runScheduledOccurrence(sub, false);
+    Transaction second = subscriptionService.runScheduledOccurrence(sub, false);
+
+    assertEquals(LocalDate.of(2024, 2, 17), first.getTransactionDate());
+    assertEquals(LocalDate.of(2024, 3, 17), second.getTransactionDate());
+    assertEquals(LocalDate.of(2024, 4, 17), sub.getNextExecutionDate());
+  }
 }

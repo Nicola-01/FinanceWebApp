@@ -604,7 +604,10 @@ public class SubscriptionService {
     sub.setLastExecutionDate(sub.getNextExecutionDate());
 
     // 3. Calculate and set the next execution date
-    LocalDate nextDate = calculateNextExecutionDate(sub, sub.getNextExecutionDate(), true);
+    LocalDate executed = sub.getNextExecutionDate();
+    LocalDate nextDate = calculateNextExecutionDate(sub, executed, true);
+    // An early run (bank sync before a future due date) would get the executed date back.
+    if (!nextDate.isAfter(executed)) nextDate = advanceByOneInterval(sub, executed);
     sub.setNextExecutionDate(nextDate);
 
     // 4. Check if the subscription has reached its end condition
