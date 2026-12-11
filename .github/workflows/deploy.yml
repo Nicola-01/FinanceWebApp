@@ -278,7 +278,8 @@ jobs:
         run: docker compose -f docker-compose.prod.yml pull
 
       - name: Start Docker containers
-        run: docker compose -f docker-compose.prod.yml up -d
+        # --build: mcp is built from source on the runner (no GHCR image), otherwise a stale image is reused
+        run: docker compose -f docker-compose.prod.yml up -d --build
 
       - name: Smart Docker Cleanup
         run: docker image prune -f
