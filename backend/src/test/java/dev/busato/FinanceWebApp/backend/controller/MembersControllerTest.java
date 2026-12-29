@@ -16,13 +16,14 @@ import dev.busato.FinanceWebApp.backend.service.MemberService;
 import java.util.List;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.MediaType;
 
 @WebMvcTest(
     controllers = MembersController.class,
     excludeAutoConfiguration = {
-      org.springframework.boot.autoconfigure.security.servlet.SecurityAutoConfiguration.class
+      org.springframework.boot.security.autoconfigure.web.servlet
+          .ServletWebSecurityAutoConfiguration.class
     })
 class MembersControllerTest extends BaseWebMvcTest {
 

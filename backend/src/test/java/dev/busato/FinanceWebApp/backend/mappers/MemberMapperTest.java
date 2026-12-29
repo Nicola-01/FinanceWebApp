@@ -3,7 +3,6 @@ package dev.busato.FinanceWebApp.backend.mappers;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.busato.FinanceWebApp.backend.dto.MemberResponse;
 import dev.busato.FinanceWebApp.backend.dto.WalletInviteResponse;
 import dev.busato.FinanceWebApp.backend.model.User;
@@ -14,6 +13,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.junit.jupiter.MockitoExtension;
+import tools.jackson.databind.ObjectMapper;
 
 @ExtendWith(MockitoExtension.class)
 class MemberMapperTest {

@@ -2,11 +2,15 @@ package dev.busato.FinanceWebApp.backend.dto;
 
 import jakarta.validation.constraints.NotBlank;
 import java.time.Instant;
+import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
+import lombok.NoArgsConstructor;
 
 @Data
 @Builder
+@NoArgsConstructor
+@AllArgsConstructor
 public class TagRequest {
   @NotBlank(message = "Name is required")
   private String name;

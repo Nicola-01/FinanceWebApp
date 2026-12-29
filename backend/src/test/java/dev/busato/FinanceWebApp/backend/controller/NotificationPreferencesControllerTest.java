@@ -12,13 +12,14 @@ import dev.busato.FinanceWebApp.backend.dto.NotificationPreferencesResponse;
 import dev.busato.FinanceWebApp.backend.service.NotificationPreferenceService;
 import java.util.List;
 import org.junit.jupiter.api.Test;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.MediaType;
 
 @WebMvcTest(
     controllers = NotificationPreferencesController.class,
     excludeAutoConfiguration = {
-      org.springframework.boot.autoconfigure.security.servlet.SecurityAutoConfiguration.class
+      org.springframework.boot.security.autoconfigure.web.servlet
+          .ServletWebSecurityAutoConfiguration.class
     })
 class NotificationPreferencesControllerTest extends BaseWebMvcTest {
 

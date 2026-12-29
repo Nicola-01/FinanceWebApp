@@ -8,11 +8,15 @@ import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
+import lombok.NoArgsConstructor;
 
 @Data
 @Builder
+@NoArgsConstructor
+@AllArgsConstructor
 public class BudgetRequest {
   @NotBlank(message = "Name is required")
   @Size(min = 3, max = 25, message = "The name must be between 3 and 25 characters long.")
