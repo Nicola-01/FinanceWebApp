@@ -202,7 +202,7 @@ describe("Button", () => {
         clientY: 5,
       });
       expect(rippleOf(container).style.backgroundColor).toBe(
-        "color-mix(in srgb, currentcolor 18%, transparent)",
+        "color-mix(in srgb, currentcolor 18%, transparent 82%)",
       );
     });
 

@@ -16,7 +16,7 @@ COPY src ./src
 RUN gradle build -x test --no-daemon
 
 # Stage 4: Runtime (Target: production)
-FROM eclipse-temurin:21-jre-alpine AS production
+FROM eclipse-temurin:25-jre-alpine AS production
 WORKDIR /app
 # Install pg_dump / psql (postgresql-client), openssl, gzip needed for backup
 RUN apk add --no-cache postgresql-client openssl gzip

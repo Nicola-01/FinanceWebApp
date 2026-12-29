@@ -2,7 +2,7 @@ plugins {
     id 'java'
     id 'org.springframework.boot' version '3.5.10'
     id 'io.spring.dependency-management' version '1.1.7'
-    id 'com.diffplug.spotless' version '6.25.0'
+    id 'com.diffplug.spotless' version '8.12.0'
     id 'jacoco'
 }
 
@@ -36,7 +36,7 @@ dependencies {
     implementation 'org.postgresql:postgresql'
 
     // UUIDv7 (RFC 9562) generation for time-ordered primary keys
-    implementation 'com.github.f4b6a3:uuid-creator:6.0.0'
+    implementation 'com.github.f4b6a3:uuid-creator:6.1.1'
     testImplementation 'org.springframework.boot:spring-boot-starter-test'
     testImplementation 'org.springframework.security:spring-security-test'
     testImplementation 'com.h2database:h2'
@@ -45,21 +45,24 @@ dependencies {
     testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 
     // JWT
-    implementation 'io.jsonwebtoken:jjwt-api:0.11.5'
-    runtimeOnly 'io.jsonwebtoken:jjwt-impl:0.11.5'
-    runtimeOnly 'io.jsonwebtoken:jjwt-jackson:0.11.5'
+    implementation 'io.jsonwebtoken:jjwt-api:0.13.0'
+    runtimeOnly 'io.jsonwebtoken:jjwt-impl:0.13.0'
+    runtimeOnly 'io.jsonwebtoken:jjwt-jackson:0.13.0'
 
     // AWS SDK v2 – S3 client (Cloudflare R2 is S3-compatible)
-    implementation platform('software.amazon.awssdk:bom:2.26.12')
+    implementation platform('software.amazon.awssdk:bom:2.61.7')
     implementation 'software.amazon.awssdk:s3'
 
     // HTML/CSS → PDF for the periodic report attachments
-    implementation 'io.github.openhtmltopdf:openhtmltopdf-pdfbox:1.1.24'
-    implementation 'io.github.openhtmltopdf:openhtmltopdf-svg-support:1.1.24'
+    implementation 'io.github.openhtmltopdf:openhtmltopdf-pdfbox:1.4.1'
+    implementation 'io.github.openhtmltopdf:openhtmltopdf-svg-support:1.4.1'
 
     // Web Push (VAPID) — encrypts and delivers push messages to browser push services
-    implementation 'nl.martijndwars:web-push:5.1.1'
-    implementation 'org.bouncycastle:bcprov-jdk18on:1.78.1'
+    implementation 'nl.martijndwars:web-push:5.1.2'
+    // web-push's API uses these types but its POM only exposes them at runtime
+    implementation 'org.apache.httpcomponents:httpcore:4.4.16'
+    implementation 'org.bitbucket.b_c:jose4j:0.7.9'
+    implementation 'org.bouncycastle:bcprov-jdk18on:1.87'
 }
 
 tasks.named('test') {
@@ -69,7 +72,7 @@ tasks.named('test') {
 
 spotless {
     java {
-        googleJavaFormat()
+        googleJavaFormat('1.19.2')
         removeUnusedImports()
     }
 }
