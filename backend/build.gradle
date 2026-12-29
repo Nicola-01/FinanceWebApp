@@ -59,6 +59,9 @@ dependencies {
 
     // Web Push (VAPID) — encrypts and delivers push messages to browser push services
     implementation 'nl.martijndwars:web-push:5.1.2'
+    // web-push's API uses these types but its POM only exposes them at runtime
+    implementation 'org.apache.httpcomponents:httpcore:4.4.16'
+    implementation 'org.bitbucket.b_c:jose4j:0.7.9'
     implementation 'org.bouncycastle:bcprov-jdk18on:1.87'
 }
 
@@ -69,7 +72,7 @@ tasks.named('test') {
 
 spotless {
     java {
-        googleJavaFormat()
+        googleJavaFormat('1.19.2')
         removeUnusedImports()
     }
 }

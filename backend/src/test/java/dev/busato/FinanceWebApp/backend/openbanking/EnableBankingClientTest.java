@@ -72,11 +72,12 @@ class EnableBankingClientTest {
     c.listAspsps("IT");
 
     String jwt = auth.get().substring("Bearer ".length());
-    Jws<Claims> parsed =
-        Jwts.parserBuilder().setSigningKey(pair.getPublic()).build().parseClaimsJws(jwt);
+    Jws<Claims> parsed = Jwts.parser().verifyWith(pair.getPublic()).build().parseSignedClaims(jwt);
     assertThat(parsed.getHeader().getKeyId()).isEqualTo("test-app");
-    assertThat(parsed.getBody().getAudience()).isEqualTo("api.enablebanking.com");
-    assertThat(parsed.getBody().getIssuer()).isEqualTo("enablebanking.com");
+    // the API expects "aud" as a plain string, not an array
+    String claims = new String(Base64.getUrlDecoder().decode(jwt.split("\\.")[1]));
+    assertThat(claims).contains("\"aud\":\"api.enablebanking.com\"");
+    assertThat(parsed.getPayload().getIssuer()).isEqualTo("enablebanking.com");
   }
 
   @Test
@@ -187,10 +188,7 @@ class EnableBankingClientTest {
         .andExpect(r -> auth.set(r.getHeaders().getFirst("Authorization")))
         .andRespond(withSuccess("{\"aspsps\":[]}", MediaType.APPLICATION_JSON));
     c.listAspsps("IT");
-    Jwts.parserBuilder()
-        .setSigningKey(pair.getPublic())
-        .build()
-        .parseClaimsJws(auth.get().substring(7));
+    Jwts.parser().verifyWith(pair.getPublic()).build().parseSignedClaims(auth.get().substring(7));
   }
 
   @Test
