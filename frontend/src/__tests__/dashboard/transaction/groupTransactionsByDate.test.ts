@@ -9,14 +9,14 @@ const tx = (id: string, transactionDate: string) =>
   ({ id, transactionDate }) as Transaction;
 
 describe("groupTransactionsByDate", () => {
-  it("groups by date, keeps input order per day and sorts dates newest first", () => {
+  it("sorts dates newest first and, within a day, the latest id first", () => {
     const { groups, sortedDates } = groupTransactionsByDate([
       tx("1", "2026-03-01"),
       tx("2", "2026-03-05"),
       tx("3", "2026-03-01"),
     ]);
     expect(sortedDates).toEqual(["2026-03-05", "2026-03-01"]);
-    expect(groups["2026-03-01"].map((t) => t.id)).toEqual(["1", "3"]);
+    expect(groups["2026-03-01"].map((t) => t.id)).toEqual(["3", "1"]);
     expect(groups["2026-03-05"].map((t) => t.id)).toEqual(["2"]);
   });
 

@@ -6,6 +6,7 @@
 import api from "./axiosConfig";
 import { enqueueOp } from "../sync/opsQueue";
 import type { OpEntityType, OpKind, PendingOp } from "../utils/offlineDb";
+import { uuidV7 } from "../utils/uuidV7";
 
 export interface OpResult<T = unknown> {
   queued: boolean;
@@ -75,7 +76,7 @@ export function createTransaction(
   return mutateOnline(
     () => api.post(`/transactions/${walletId}`, payload),
     () => {
-      const entityKey = crypto.randomUUID();
+      const entityKey = uuidV7();
       return createOp("transaction", walletId, entityKey, {
         ...payload,
         id: entityKey,

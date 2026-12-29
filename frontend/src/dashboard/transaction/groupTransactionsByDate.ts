@@ -1,8 +1,8 @@
 import type { Transaction } from "../../types/domain.ts";
 
 /**
- * Buckets transactions by `transactionDate` (input order kept within a day)
- * and returns the dates newest first.
+ * Buckets transactions by `transactionDate`, newest date first; within a day the
+ * most recently created comes first (ids are UUIDv7, so they sort by creation time).
  */
 export function groupTransactionsByDate(transactions: Transaction[]): {
   groups: Record<string, Transaction[]>;
@@ -16,6 +16,9 @@ export function groupTransactionsByDate(transactions: Transaction[]): {
     },
     {} as Record<string, Transaction[]>,
   );
+
+  for (const day of Object.values(groups))
+    day.sort((a, b) => (a.id < b.id ? 1 : -1));
 
   // Newest date first.
   const sortedDates = Object.keys(groups).sort(
