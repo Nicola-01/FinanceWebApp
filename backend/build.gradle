@@ -57,14 +57,14 @@ dependencies {
     implementation 'software.amazon.awssdk:s3'
 
     // HTML/CSS → PDF for the periodic report attachments
-    implementation 'io.github.openhtmltopdf:openhtmltopdf-pdfbox:1.4.1'
-    implementation 'io.github.openhtmltopdf:openhtmltopdf-svg-support:1.4.1'
+    implementation 'io.github.openhtmltopdf:openhtmltopdf-pdfbox:1.5.5'
+    implementation 'io.github.openhtmltopdf:openhtmltopdf-svg-support:1.5.5'
 
     // Web Push (VAPID) — encrypts and delivers push messages to browser push services
     implementation 'nl.martijndwars:web-push:5.1.2'
     // web-push's API uses these types but its POM only exposes them at runtime
     implementation 'org.apache.httpcomponents:httpcore:4.4.16'
-    implementation 'org.bitbucket.b_c:jose4j:0.7.9'
+    implementation 'org.bitbucket.b_c:jose4j:0.9.7'
     implementation 'org.bouncycastle:bcprov-jdk18on:1.87'
 }
 
