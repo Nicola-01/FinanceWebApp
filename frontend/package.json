@@ -67,7 +67,7 @@
     "@types/react": "^19.3.4",
     "@types/react-color": "^3.0.13",
     "@types/react-dom": "^19.3.0",
-    "@vite-pwa/assets-generator": "^1.0.2",
+    "@vite-pwa/assets-generator": "^2.0.0",
     "@vitejs/plugin-react": "^5.1.1",
     "autoprefixer": "^10.7.1",
     "eslint": "^9.39.1",
