@@ -13,8 +13,8 @@ afterEach(() => {
   cleanup();
 });
 
-// jsdom doesn't implement matchMedia: provide a minimal stub.
-if (typeof window !== "undefined" && !window.matchMedia) {
+// Always stub matchMedia (jsdom >= 31 ships a real one) so tests get a fixed "no match" default.
+if (typeof window !== "undefined") {
   window.matchMedia = (query: string) =>
     ({
       matches: false,
