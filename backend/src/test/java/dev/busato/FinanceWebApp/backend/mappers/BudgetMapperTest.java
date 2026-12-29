@@ -2,7 +2,6 @@ package dev.busato.FinanceWebApp.backend.mappers;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.busato.FinanceWebApp.backend.model.Budget;
 import dev.busato.FinanceWebApp.backend.model.Tag;
 import java.math.BigDecimal;
@@ -10,6 +9,7 @@ import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.List;
 import org.junit.jupiter.api.Test;
+import tools.jackson.databind.ObjectMapper;
 
 class BudgetMapperTest {
 

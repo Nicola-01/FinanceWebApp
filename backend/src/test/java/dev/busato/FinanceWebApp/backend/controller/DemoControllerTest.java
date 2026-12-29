@@ -14,7 +14,7 @@ import dev.busato.FinanceWebApp.backend.repository.UserRepository;
 import dev.busato.FinanceWebApp.backend.security.JwtService;
 import dev.busato.FinanceWebApp.backend.service.DemoService;
 import org.junit.jupiter.api.Test;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -22,7 +22,8 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 @WebMvcTest(
     controllers = DemoController.class,
     excludeAutoConfiguration = {
-      org.springframework.boot.autoconfigure.security.servlet.SecurityAutoConfiguration.class
+      org.springframework.boot.security.autoconfigure.web.servlet
+          .ServletWebSecurityAutoConfiguration.class
     })
 @TestPropertySource(properties = "application.demo.enabled=true")
 class DemoControllerTest extends BaseWebMvcTest {

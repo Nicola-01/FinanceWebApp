@@ -4,7 +4,6 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.busato.FinanceWebApp.backend.dto.BudgetRequest;
 import dev.busato.FinanceWebApp.backend.dto.BudgetStatusResponse;
 import dev.busato.FinanceWebApp.backend.exceptions.BudgetConflictException;
@@ -34,6 +33,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import tools.jackson.databind.ObjectMapper;
 
 @ExtendWith(MockitoExtension.class)
 class BudgetServiceTest {

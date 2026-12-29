@@ -11,13 +11,14 @@ import dev.busato.FinanceWebApp.backend.dto.PushSubscriptionRequest;
 import dev.busato.FinanceWebApp.backend.push.WebPushGateway;
 import dev.busato.FinanceWebApp.backend.service.NotificationPreferenceService;
 import org.junit.jupiter.api.Test;
-import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.MediaType;
 
 @WebMvcTest(
     controllers = PushController.class,
     excludeAutoConfiguration = {
-      org.springframework.boot.autoconfigure.security.servlet.SecurityAutoConfiguration.class
+      org.springframework.boot.security.autoconfigure.web.servlet
+          .ServletWebSecurityAutoConfiguration.class
     })
 class PushControllerTest extends BaseWebMvcTest {
 

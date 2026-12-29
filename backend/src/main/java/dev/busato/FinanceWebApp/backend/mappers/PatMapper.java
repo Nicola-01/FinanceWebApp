@@ -1,8 +1,5 @@
 package dev.busato.FinanceWebApp.backend.mappers;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.busato.FinanceWebApp.backend.dto.PatCreateResponse;
 import dev.busato.FinanceWebApp.backend.dto.PatResponse;
 import dev.busato.FinanceWebApp.backend.dto.WalletPermission;
@@ -10,6 +7,9 @@ import dev.busato.FinanceWebApp.backend.model.PersonalAccessToken;
 import java.util.Collections;
 import java.util.List;
 import org.springframework.stereotype.Component;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 
 @Component
 public class PatMapper {
@@ -48,7 +48,7 @@ public class PatMapper {
     if (json == null || json.isBlank()) return Collections.emptyList();
     try {
       return objectMapper.readValue(json, new TypeReference<>() {});
-    } catch (JsonProcessingException e) {
+    } catch (JacksonException e) {
       throw new RuntimeException("Failed to parse wallet permissions JSON", e);
     }
   }
@@ -58,7 +58,7 @@ public class PatMapper {
     if (permissions == null || permissions.isEmpty()) return "[]";
     try {
       return objectMapper.writeValueAsString(permissions);
-    } catch (JsonProcessingException e) {
+    } catch (JacksonException e) {
       throw new RuntimeException("Failed to serialize wallet permissions", e);
     }
   }
