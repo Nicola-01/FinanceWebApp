@@ -24,8 +24,7 @@ from typing import Annotated, Literal
 
 import httpx
 import uvicorn
-from mcp.server.fastmcp import Context, FastMCP
-from mcp.server.session import ServerSession
+from mcp.server.mcpserver import Context, MCPServer
 from pydantic import Field
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.middleware.cors import CORSMiddleware
@@ -57,19 +56,19 @@ class AppContext:
 
 
 @asynccontextmanager
-async def app_lifespan(server: FastMCP) -> AsyncIterator[AppContext]:
+async def app_lifespan(server: MCPServer) -> AsyncIterator[AppContext]:
     """Create and teardown the shared HTTP client."""
     async with httpx.AsyncClient(base_url=BACKEND_URL, timeout=30.0) as client:
         yield AppContext(http=client)
 
 
 # ──────────────────────────────────────────────────────────────────────
-# FastMCP Server
+# MCP Server
 # ──────────────────────────────────────────────────────────────────────
 MCP_SERVER_URL = os.getenv("MCP_SERVER_URL", "http://localhost:8000")
 AUTH_SERVER_URL = os.getenv("AUTH_SERVER_URL", BACKEND_URL)
 
-mcp = FastMCP(
+mcp = MCPServer(
     "FinanceWebApp",
     instructions=(
         "You are connected to a personal finance management application. "
@@ -86,8 +85,6 @@ mcp = FastMCP(
         "If the user asks to write/edit but the token's role on that specific wallet is not sufficient, ask the user to update the token permissions in the app."
     ),
     lifespan=app_lifespan,
-    host="0.0.0.0",
-    port=8000,
 )
 
 
@@ -135,7 +132,7 @@ class BearerTokenMiddleware(BaseHTTPMiddleware):
 # Helper — authenticated request to the Java backend
 # ──────────────────────────────────────────────────────────────────────
 async def _backend_request(
-        ctx: Context[ServerSession, AppContext],
+        ctx: Context[AppContext],
         *,
         method: str,
         path: str,
@@ -248,7 +245,7 @@ def list_docs() -> list[str]:
 # ──────────────────────────────────────────────────────────────────────
 @mcp.tool()
 async def get_wallets(
-        ctx: Context[ServerSession, AppContext],
+        ctx: Context[AppContext],
 ) -> str:
     """
     Retrieve the wallets accessible with the current token.
@@ -286,7 +283,7 @@ async def get_wallets(
 async def create_wallet(
         name: Annotated[str, Field(description="Name of the new wallet (3-40 characters).")],
         currency: Annotated[str, Field(description="Currency code (e.g. 'EUR', 'USD').")],
-        ctx: Context[ServerSession, AppContext],
+        ctx: Context[AppContext],
 ) -> str:
     """Create a new wallet. Requires appropriate permissions."""
     body = {"name": name, "currency": currency}
@@ -307,7 +304,7 @@ async def update_wallet(
         wallet_id: Annotated[str, Field(description="UUID of the wallet to update.")],
         name: Annotated[str, Field(description="New name of the wallet.")],
         currency: Annotated[str, Field(description="New currency code.")],
-        ctx: Context[ServerSession, AppContext],
+        ctx: Context[AppContext],
 ) -> str:
     """Update an existing wallet. Requires WRITE permission on the wallet."""
     body = {"name": name, "currency": currency}
@@ -326,7 +323,7 @@ async def update_wallet(
 @mcp.tool()
 async def delete_wallet(
         wallet_id: Annotated[str, Field(description="UUID of the wallet to delete.")],
-        ctx: Context[ServerSession, AppContext],
+        ctx: Context[AppContext],
         confirm: Annotated[bool, Field(description="MUST be False initially. The LLM MUST ask the user for explicit confirmation. Only when the user says yes, the LLM should call this again with confirm=True.")] = False,
 ) -> str:
     """Delete a wallet. Requires OWNER permission. ALL DATA WILL BE LOST."""
@@ -345,7 +342,7 @@ async def delete_wallet(
 @mcp.tool()
 async def get_transactions(
         wallet_id: Annotated[str, Field(description="UUID of the target wallet (use get_wallets to find IDs).")],
-        ctx: Context[ServerSession, AppContext],
+        ctx: Context[AppContext],
         date_from: Annotated[str | None, Field(description="Optional start date filter in YYYY-MM-DD format.")] = None,
         date_until: Annotated[str | None, Field(description="Optional end date filter in YYYY-MM-DD format.")] = None,
         tags: Annotated[list[str] | None, Field(description="Optional list of tag names to filter by (case-insensitive, subtags included).")] = None,
@@ -417,7 +414,7 @@ def is_investment_tx(tx: dict, investments: set[str]) -> bool:
 @mcp.tool()
 async def get_wallet_statistics(
         wallet_id: Annotated[str, Field(description="UUID of the target wallet (use get_wallets to find IDs).")],
-        ctx: Context[ServerSession, AppContext],
+        ctx: Context[AppContext],
         date_from: Annotated[str | None, Field(description="Optional start date filter in YYYY-MM-DD format.")] = None,
         date_until: Annotated[str | None, Field(description="Optional end date filter in YYYY-MM-DD format.")] = None,
 ) -> str:
@@ -542,7 +539,7 @@ async def add_transaction(
         amount: Annotated[float, Field(description="Transaction amount as a decimal number, e.g. 42.50.", gt=0)],
         type: Annotated[Literal["INCOME", "EXPENSE"], Field(description="Transaction type.")],
         tag: Annotated[str, Field(description="Category tag name (use get_tags to find available tags).")],
-        ctx: Context[ServerSession, AppContext],
+        ctx: Context[AppContext],
         notes: Annotated[str, Field(description="Optional notes for the transaction.")] = "",
         transaction_date: Annotated[str, Field(description="Date in YYYY-MM-DD format. Defaults to today.")] = "",
 ) -> str:
@@ -578,7 +575,7 @@ async def update_transaction(
         name: Annotated[str, Field(description="Updated description (3-40 characters).")],
         amount: Annotated[float, Field(description="Updated amount as a decimal number.", gt=0)],
         type: Annotated[Literal["INCOME", "EXPENSE"], Field(description="Transaction type.")],
-        ctx: Context[ServerSession, AppContext],
+        ctx: Context[AppContext],
         tag: Annotated[str, Field(description="Update tag. Null to keep unchanged.")] = None,
         notes: Annotated[str, Field(description="Optional notes for the transaction.")] = "",
         transaction_date: Annotated[str | None, Field(description="Date in YYYY-MM-DD format. Null keeps the existing date.")] = None,
@@ -616,7 +613,7 @@ async def update_transaction(
 async def delete_transaction(
         wallet_id: Annotated[str, Field(description="UUID of the target wallet.")],
         transaction_id: Annotated[str, Field(description="UUID of the transaction to delete.")],
-        ctx: Context[ServerSession, AppContext],
+        ctx: Context[AppContext],
         confirm: Annotated[bool, Field(description="MUST be False initially. The LLM MUST ask the user for explicit confirmation. Only when the user says yes, the LLM should call this again with confirm=True.")] = False,
 ) -> str:
     """Delete an existing transaction. Requires WRITE permission."""
@@ -635,7 +632,7 @@ async def delete_transaction(
 @mcp.tool()
 async def get_tags(
         wallet_id: Annotated[str, Field(description="UUID of the target wallet (use get_wallets to find IDs).")],
-        ctx: Context[ServerSession, AppContext],
+        ctx: Context[AppContext],
 ) -> str:
     """
     Retrieve all tags (categories) for a specific wallet.
@@ -666,7 +663,7 @@ async def get_tags(
 async def create_tag(
         wallet_id: Annotated[str, Field(description="UUID of the target wallet.")],
         name: Annotated[str, Field(description="Tag name (2-25 characters, e.g. 'Groceries', 'Entertainment').")],
-        ctx: Context[ServerSession, AppContext],
+        ctx: Context[AppContext],
         icon: Annotated[str, Field(description="Optional icon identifier for the tag.")] = "",
         color_hex: Annotated[str, Field(description="Optional hex color for the tag, e.g. '#FF5733'.")] = "",
         parent_name: Annotated[str | None, Field(description="Optional parent tag name for hierarchical categorization.")] = None,
@@ -704,7 +701,7 @@ async def update_tag(
         wallet_id: Annotated[str, Field(description="UUID of the target wallet.")],
         tag_name: Annotated[str, Field(description="Current name of the tag to update.")],
         new_name: Annotated[str, Field(description="New name for the tag.")],
-        ctx: Context[ServerSession, AppContext],
+        ctx: Context[AppContext],
         icon: Annotated[str, Field(description="Optional new icon.")] = "",
         color_hex: Annotated[str, Field(description="Optional new hex color.")] = "",
         parent_name: Annotated[str | None, Field(description="Optional new parent tag name.")] = None,
@@ -737,7 +734,7 @@ async def update_tag(
 async def delete_tag(
         wallet_id: Annotated[str, Field(description="UUID of the target wallet.")],
         tag_name: Annotated[str, Field(description="Name of the tag to delete.")],
-        ctx: Context[ServerSession, AppContext],
+        ctx: Context[AppContext],
         confirm: Annotated[bool, Field(description="MUST be False initially. The LLM MUST ask the user for explicit confirmation. Only when the user says yes, the LLM should call this again with confirm=True.")] = False,
 ) -> str:
     """Delete an existing tag. Requires WRITE permission."""
@@ -756,7 +753,7 @@ async def delete_tag(
 @mcp.tool()
 async def get_subscriptions(
         wallet_id: Annotated[str, Field(description="UUID of the target wallet (use get_wallets to find IDs).")],
-        ctx: Context[ServerSession, AppContext],
+        ctx: Context[AppContext],
 ) -> str:
     """
     Retrieve all subscriptions (recurring transactions) for a specific wallet.
@@ -804,7 +801,7 @@ async def create_subscription(
         amount: Annotated[float, Field(description="Amount in the wallet's currency.", gt=0)],
         type: Annotated[Literal["INCOME", "EXPENSE"], Field(description="Transaction type.")],
         frequency_type: Annotated[Literal["DAILY", "WEEKLY", "MONTHLY", "YEARLY"], Field(description="Recurrence frequency.")],
-        ctx: Context[ServerSession, AppContext],
+        ctx: Context[AppContext],
         tag: Annotated[str, Field(description="Optional category tag name (use get_tags to find available tags).")] = "",
         notes: Annotated[str, Field(description="Optional notes.")] = "",
         original_amount: Annotated[float | None, Field(description="Original amount for foreign currency conversions.")] = None,
@@ -864,7 +861,7 @@ async def create_subscription(
 async def update_subscription(
         wallet_id: Annotated[str, Field(description="UUID of the target wallet.")],
         subscription_id: Annotated[str, Field(description="UUID of the subscription to update (use get_subscriptions to find IDs).")],
-        ctx: Context[ServerSession, AppContext],
+        ctx: Context[AppContext],
         name: Annotated[str | None, Field(description="New name (3-40 characters).")] = None,
         amount: Annotated[float | None, Field(description="New amount.", gt=0)] = None,
         type: Annotated[Literal["INCOME", "EXPENSE"] | None, Field(description="New transaction type.")] = None,
@@ -928,7 +925,7 @@ async def update_subscription(
 async def delete_subscription(
         wallet_id: Annotated[str, Field(description="UUID of the target wallet.")],
         subscription_id: Annotated[str, Field(description="UUID of the subscription to delete (use get_subscriptions to find IDs).")],
-        ctx: Context[ServerSession, AppContext],
+        ctx: Context[AppContext],
         confirm: Annotated[bool, Field(description="MUST be False initially. The LLM MUST ask the user for explicit confirmation. Only when the user says yes, the LLM should call this again with confirm=True.")] = False,
 ) -> str:
     """
@@ -952,7 +949,7 @@ async def delete_subscription(
 @mcp.tool()
 async def get_wallet_members(
         wallet_id: Annotated[str, Field(description="UUID of the target wallet.")],
-        ctx: Context[ServerSession, AppContext],
+        ctx: Context[AppContext],
 ) -> str:
     """Retrieve all members and pending invitations for a specific wallet. Requires OWNER permission."""
     result = await _backend_request(
@@ -971,7 +968,7 @@ async def invite_member(
         wallet_id: Annotated[str, Field(description="UUID of the target wallet.")],
         email: Annotated[str, Field(description="Email of the user to invite.")],
         role: Annotated[Literal["READ", "WRITE", "OWNER"], Field(description="Role for the invited user.")],
-        ctx: Context[ServerSession, AppContext],
+        ctx: Context[AppContext],
 ) -> str:
     """Invite a new member to a wallet. Requires OWNER permission."""
     body = {"email": email, "role": role}
@@ -992,7 +989,7 @@ async def update_member_role(
         wallet_id: Annotated[str, Field(description="UUID of the target wallet.")],
         member_id: Annotated[str, Field(description="UUID of the member to update.")],
         role: Annotated[Literal["READ", "WRITE", "OWNER"], Field(description="New role for the member.")],
-        ctx: Context[ServerSession, AppContext],
+        ctx: Context[AppContext],
 ) -> str:
     """Update the role of an existing member in a wallet. Requires OWNER permission."""
     body = {"role": role}
@@ -1012,7 +1009,7 @@ async def update_member_role(
 async def remove_member(
         wallet_id: Annotated[str, Field(description="UUID of the target wallet.")],
         member_id: Annotated[str, Field(description="UUID of the member to remove.")],
-        ctx: Context[ServerSession, AppContext],
+        ctx: Context[AppContext],
         confirm: Annotated[bool, Field(description="MUST be False initially. The LLM MUST ask the user for explicit confirmation. Only when the user says yes, the LLM should call this again with confirm=True.")] = False,
 ) -> str:
     """Remove a member from a wallet. Requires OWNER permission."""
@@ -1031,7 +1028,7 @@ async def remove_member(
 # ──────────────────────────────────────────────────────────────────────
 @mcp.tool()
 async def get_my_invitations(
-        ctx: Context[ServerSession, AppContext],
+        ctx: Context[AppContext],
 ) -> str:
     """Retrieve all pending wallet invitations for the current user."""
     result = await _backend_request(
@@ -1048,7 +1045,7 @@ async def get_my_invitations(
 @mcp.tool()
 async def accept_invitation(
         wallet_id: Annotated[str, Field(description="UUID of the wallet to accept the invitation for.")],
-        ctx: Context[ServerSession, AppContext],
+        ctx: Context[AppContext],
 ) -> str:
     """Accept a pending invitation to a wallet."""
     result = await _backend_request(
@@ -1065,7 +1062,7 @@ async def accept_invitation(
 @mcp.tool()
 async def reject_invitation(
         wallet_id: Annotated[str, Field(description="UUID of the wallet to reject the invitation for.")],
-        ctx: Context[ServerSession, AppContext],
+        ctx: Context[AppContext],
 ) -> str:
     """Reject a pending invitation to a wallet."""
     result = await _backend_request(
@@ -1081,7 +1078,7 @@ async def reject_invitation(
 @mcp.tool()
 async def get_financial_timeseries(
         wallet_id: Annotated[str, Field(description="UUID of the target wallet.")],
-        ctx: Context[ServerSession, AppContext],
+        ctx: Context[AppContext],
         date_from: Annotated[str | None, Field(description="Start date in YYYY-MM-DD format. Defaults to 12 months ago.")] = None,
         date_until: Annotated[str | None, Field(description="End date in YYYY-MM-DD format. Defaults to today.")] = None,
         granularity: Annotated[Literal["DAILY", "WEEKLY", "MONTHLY", "YEARLY"], Field(description="Aggregation granularity.")] = "MONTHLY",
@@ -1344,7 +1341,7 @@ def _out(meta: dict, data) -> str:
 
 @mcp.tool()
 async def get_monthly_averages(
-        ctx: Context[ServerSession, AppContext],
+        ctx: Context[AppContext],
         wallet_ids: WalletIds = None,
         date_from: DateFrom = None,
         date_until: DateUntil = None,
@@ -1364,7 +1361,7 @@ async def get_monthly_averages(
 @mcp.tool()
 async def get_tag_stats(
         tags: TagNames,
-        ctx: Context[ServerSession, AppContext],
+        ctx: Context[AppContext],
         wallet_ids: WalletIds = None,
         date_from: DateFrom = None,
         date_until: DateUntil = None,
@@ -1383,7 +1380,7 @@ async def get_tag_stats(
 
 @mcp.tool()
 async def get_tag_averages_table(
-        ctx: Context[ServerSession, AppContext],
+        ctx: Context[AppContext],
         wallet_ids: WalletIds = None,
         date_from: DateFrom = None,
         date_until: DateUntil = None,
@@ -1403,7 +1400,7 @@ async def get_tag_averages_table(
 
 @mcp.tool()
 async def get_savings_rate(
-        ctx: Context[ServerSession, AppContext],
+        ctx: Context[AppContext],
         wallet_ids: WalletIds = None,
         date_from: DateFrom = None,
         date_until: DateUntil = None,
@@ -1424,7 +1421,7 @@ async def compare_periods(
         period_a_until: Annotated[str, Field(description="Period A end YYYY-MM-DD.")],
         period_b_from: Annotated[str, Field(description="Period B start YYYY-MM-DD.")],
         period_b_until: Annotated[str, Field(description="Period B end YYYY-MM-DD.")],
-        ctx: Context[ServerSession, AppContext],
+        ctx: Context[AppContext],
         wallet_ids: WalletIds = None,
         type: Annotated[Literal["INCOME", "EXPENSE"], Field(description="Transaction type to compare.")] = "EXPENSE",
 ) -> str:
@@ -1439,7 +1436,7 @@ async def compare_periods(
 
 @mcp.tool()
 async def get_fixed_vs_variable(
-        ctx: Context[ServerSession, AppContext],
+        ctx: Context[AppContext],
         wallet_ids: WalletIds = None,
         date_from: DateFrom = None,
         date_until: DateUntil = None,
@@ -1458,7 +1455,7 @@ async def get_fixed_vs_variable(
 
 @mcp.tool()
 async def get_irregular_expenses(
-        ctx: Context[ServerSession, AppContext],
+        ctx: Context[AppContext],
         wallet_ids: WalletIds = None,
         date_from: DateFrom = None,
         date_until: DateUntil = None,
@@ -1477,7 +1474,7 @@ async def get_irregular_expenses(
 
 @mcp.tool()
 async def get_cashflow_projection(
-        ctx: Context[ServerSession, AppContext],
+        ctx: Context[AppContext],
         wallet_ids: WalletIds = None,
         months: Annotated[int, Field(description="Months to project from today.", ge=1, le=24)] = 6,
         include_irregular: Annotated[bool, Field(description="Add the monthly accrual of irregular expenses (last 24 months) as expected spending.")] = True,
@@ -1495,7 +1492,7 @@ async def get_cashflow_projection(
 
 @mcp.tool()
 async def get_investment_summary(
-        ctx: Context[ServerSession, AppContext],
+        ctx: Context[AppContext],
         wallet_ids: WalletIds = None,
         date_from: DateFrom = None,
         date_until: DateUntil = None,
@@ -1512,7 +1509,7 @@ async def get_investment_summary(
 
 @mcp.tool()
 async def get_balance(
-        ctx: Context[ServerSession, AppContext],
+        ctx: Context[AppContext],
         wallet_ids: WalletIds = None,
         at_date: Annotated[str | None, Field(description="Balance at the end of this day, YYYY-MM-DD. Defaults to today.")] = None,
 ) -> str:
@@ -1533,7 +1530,7 @@ async def get_balance(
 @mcp.tool()
 async def get_budgets(
         wallet_id: Annotated[str, Field(description="UUID of the target wallet.")],
-        ctx: Context[ServerSession, AppContext],
+        ctx: Context[AppContext],
 ) -> str:
     """
     Budgets of a wallet with the current period status: limit, spent, remaining, % used,
@@ -1548,7 +1545,7 @@ async def get_budgets(
 
 @mcp.tool()
 async def search_transactions(
-        ctx: Context[ServerSession, AppContext],
+        ctx: Context[AppContext],
         wallet_ids: WalletIds = None,
         text: Annotated[str | None, Field(description="Case-insensitive text to find in name or notes.")] = None,
         min_amount: Annotated[float | None, Field(description="Minimum amount (inclusive).")] = None,
@@ -1571,7 +1568,7 @@ async def search_transactions(
 
 @mcp.tool()
 async def get_uncategorized_transactions(
-        ctx: Context[ServerSession, AppContext],
+        ctx: Context[AppContext],
         wallet_ids: WalletIds = None,
 ) -> str:
     """Bank imports still 'To categorise', untagged or flagged for review. Many of them make per-tag stats unreliable."""
@@ -1581,7 +1578,7 @@ async def get_uncategorized_transactions(
 
 @mcp.tool()
 async def get_top_payees(
-        ctx: Context[ServerSession, AppContext],
+        ctx: Context[AppContext],
         wallet_ids: WalletIds = None,
         date_from: DateFrom = None,
         date_until: DateUntil = None,
@@ -1597,7 +1594,7 @@ async def get_top_payees(
 
 @mcp.tool()
 async def get_data_coverage(
-        ctx: Context[ServerSession, AppContext],
+        ctx: Context[AppContext],
         wallet_ids: WalletIds = None,
 ) -> str:
     """
@@ -1613,7 +1610,8 @@ async def get_data_coverage(
 # Entrypoint
 # ──────────────────────────────────────────────────────────────────────
 if __name__ == "__main__":
-    app = mcp.streamable_http_app()
+    # host matters: the 127.0.0.1 default only accepts localhost Host headers (421 behind the public domain)
+    app = mcp.streamable_http_app(host="0.0.0.0")
     app.add_middleware(BearerTokenMiddleware)
     app.add_middleware(
         CORSMiddleware,
